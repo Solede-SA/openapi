@@ -116,7 +116,6 @@ def check_business_register(data):
             "Content-Type": "application/json",
         }
 
-        frappe.log_error(f"Headers impostati: {headers}", "SDI Check Business Log")
         frappe.log_error(f"Invio richiesta GET a {url}", "SDI Check Business Log")
 
         response = requests.get(url, headers=headers, params=data)
@@ -128,8 +127,6 @@ def check_business_register(data):
         frappe.log_error(
             f"Contenuto risposta: {response.content}", "SDI Check Business Log"
         )
-
-        print(response.content)
 
         # Verifica se la richiesta è andata a buon fine
         if response.status_code == 200:
@@ -166,7 +163,6 @@ def check_business_register(data):
                 message = f"Risposta non in formato JSON: {response.content}"
 
             error_msg = f"Errore nella richiesta: {message}"
-            print(response.content)
             frappe.log_error(
                 f"{error_msg}\nStatus Code: {response.status_code}\nContenuto risposta: {response.content}",
                 "SDI Check Business Error",

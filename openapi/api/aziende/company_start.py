@@ -88,29 +88,17 @@ def search_companies(filters):
         if param in filters and filters[param]:
             params[param] = filters[param]
 
-    print("\n=== CHIAMATA API SEARCH ===")
-    print(f"URL: {url}")
-    print(f"PARAMS: {params}")
-    print(f"HEADERS: {headers}")
-
     try:
         response = requests.get(url, headers=headers, params=params, timeout=DEFAULT_TIMEOUT_SEC)
-        print(f"STATUS CODE: {response.status_code}")
-        print(f"RESPONSE HEADERS: {response.headers}")
 
         if response.status_code == 200:
-            result = response.json()
-            print(f"RESPONSE BODY: {json.dumps(result, indent=2)}")
-            return result
-        else:
-            error_result = {
-                "error": f"Errore API: {response.status_code}",
-                "details": response.json(),
-            }
-            print(f"ERROR RESPONSE: {json.dumps(error_result, indent=2)}")
-            return error_result
+            return response.json()
+        return {
+            "error": f"Errore API: {response.status_code}",
+            "details": response.json(),
+        }
     except Exception as e:
-        print(f"EXCEPTION: {str(e)}")
+        frappe.log_error(title="OpenAPI IT-search", message=frappe.get_traceback())
         return {"error": str(e)}
 
 
@@ -146,73 +134,25 @@ def get_company_start_data(vat_or_tax_code):
         "Content-Type": "application/json",
     }
 
-    print("\n=== CHIAMATA API IT-ADVANCED ===")
-    print(f"URL: {url}")
-    print(f"VAT/TAX CODE: {vat_or_tax_code}")
-    print(f"HEADERS: {headers}")
-
     try:
         response = requests.get(url, headers=headers, timeout=DEFAULT_TIMEOUT_SEC)
-        print(f"STATUS CODE: {response.status_code}")
-        print(f"RESPONSE HEADERS: {response.headers}")
 
-        if response.status_code == 200:
-            response_data = response.json()
-            print(f"IT-ADVANCED RESPONSE BODY: {json.dumps(response_data, indent=2)}")
-
-            # IT-start restituisce SEMPRE un array in "data" quando success=true
-            if response_data.get("success") and response_data.get("data"):
-                if (
-                    isinstance(response_data["data"], list)
-                    and len(response_data["data"]) > 0
-                ):
-                    data = response_data["data"][0]
-                    print("IT-ADVANCED: Array trovato in 'data', uso il primo elemento")
-                    print(f"DATA ESTRATTI DA IT-ADVANCED: {json.dumps(data, indent=2)}")
-
-                    # Verifica presenza sdiCode
-                    if data.get("sdiCode"):
-                        print(f"IT-ADVANCED: sdiCode trovato: {data['sdiCode']}")
-                    else:
-                        print("IT-ADVANCED: sdiCode NON trovato nei dati")
-
-                    # Verifica presenza PEC
-                    if data.get("pec"):
-                        print(f"IT-ADVANCED: PEC trovata: {data['pec']}")
-                    else:
-                        print("IT-ADVANCED: PEC NON trovata nei dati")
-
-                    frappe.cache.set_value(chiave_cache, data, expires_in_sec=3600)
-                    return data
-                else:
-                    print("IT-ADVANCED: Nessun dato nell'array")
-                    return {"error": "Nessun dato trovato per questa P.IVA/CF"}
-            else:
-                # Se success=false, restituisci l'errore
-                return {
-                    "error": response_data.get("message", "Errore sconosciuto"),
-                    "details": response_data,
-                }
-        else:
-            response_json = response.json()
-
-            # Gestione specifica per errore 406 (P.IVA non valida)
-            if response.status_code == 406:
-                error_message = response_json.get("message", "P.IVA/CF non valido")
-                error_data = {
-                    "error": f"Partita IVA non valida: {error_message}",
-                    "details": response_json,
-                }
-            else:
-                error_message = response_json.get(
-                    "message", f"Errore API: {response.status_code}"
-                )
-                error_data = {"error": error_message, "details": response_json}
-
-            print(f"ERROR RESPONSE: {json.dumps(error_data, indent=2)}")
-            return error_data
+        response_data = response.json()
+        if response.status_code == 406:
+            message = response_data.get("message", "P.IVA/CF non valido")
+            return {"error": f"Partita IVA non valida: {message}", "details": response_data}
+        if response.status_code != 200:
+            return {"error": response_data.get("message", f"Errore API: {response.status_code}"), "details": response_data}
+        # IT-advanced restituisce un array in "data" quando success=true
+        data = response_data.get("data")
+        if not (response_data.get("success") and data):
+            return {"error": response_data.get("message", "Errore sconosciuto"), "details": response_data}
+        if not isinstance(data, list):
+            return {"error": "Nessun dato trovato per questa P.IVA/CF"}
+        frappe.cache.set_value(chiave_cache, data[0], expires_in_sec=3600)
+        return data[0]
     except Exception as e:
-        print(f"EXCEPTION: {str(e)}")
+        frappe.log_error(title="OpenAPI IT-advanced", message=frappe.get_traceback())
         return {"error": str(e)}
 
 
@@ -241,19 +181,11 @@ def get_company_full_data(vat_or_tax_code):
         "Content-Type": "application/json",
     }
 
-    print("\n=== CHIAMATA API COMPANY FULL ===")
-    print(f"URL: {url}")
-    print(f"HEADERS: {headers}")
-
     try:
         response = requests.get(url, headers=headers, timeout=DEFAULT_TIMEOUT_SEC)
-        print(f"STATUS CODE: {response.status_code}")
-        print(f"RESPONSE HEADERS: {response.headers}")
 
         if response.status_code == 200:
             response_data = response.json()
-            print(f"RESPONSE BODY: {json.dumps(response_data, indent=2)}")
-
             # IT-full restituisce i dati dentro un oggetto "data"
             if (
                 isinstance(response_data, dict)
@@ -277,15 +209,12 @@ def get_company_full_data(vat_or_tax_code):
 
             frappe.cache.set_value(chiave_cache, data, expires_in_sec=3600)
             return data
-        else:
-            error_data = {
-                "error": f"Errore API: {response.status_code}",
-                "details": response.json(),
-            }
-            print(f"ERROR RESPONSE: {json.dumps(error_data, indent=2)}")
-            return error_data
+        return {
+            "error": f"Errore API: {response.status_code}",
+            "details": response.json(),
+        }
     except Exception as e:
-        print(f"EXCEPTION: {str(e)}")
+        frappe.log_error(title="OpenAPI IT-full", message=frappe.get_traceback())
         return {"error": str(e)}
 
 
@@ -404,12 +333,8 @@ def verify_existing_party(party_type, party_name):
             "parent",
         )
 
-        print(f"DEBUG: Looking for address linked to {party_type} ID: {party.name}")
-        print(f"DEBUG: Primary address found: {primary_address}")
-
         if primary_address:
             address_doc = frappe.get_doc("Address", primary_address)
-            print(f"DEBUG: Current province in address: '{address_doc.state}'")
 
             # Estrai la provincia da OpenAPI
             openapi_province = ""
@@ -421,8 +346,6 @@ def verify_existing_party(party_type, party_name):
                 )
             else:
                 openapi_province = openapi_data["address"].get("province", "")
-
-            print(f"DEBUG: OpenAPI province: '{openapi_province}'")
 
             # Confronta provincia
             current_province = address_doc.state or ""
@@ -439,28 +362,18 @@ def verify_existing_party(party_type, party_name):
                     should_update = (
                         True  # Sempre suggerire aggiornamento se formato non standard
                     )
-                    print(
-                        f"DEBUG: Current province is not 2 letters: '{current_province}'"
-                    )
 
                 # Check se provincia OpenAPI non è 2 lettere
                 if len(openapi_province) != 2:
                     openapi_note = (
                         " ⚠️ (Formato non standard - dovrebbe essere 2 lettere)"
                     )
-                    print(
-                        f"DEBUG: OpenAPI province is not 2 letters: '{openapi_province}'"
-                    )
 
                 # Check se sono diversi
                 if openapi_province != current_province:
                     should_update = True
-                    print(
-                        f"DEBUG: Provinces are different: '{current_province}' != '{openapi_province}'"
-                    )
 
                 if should_update:
-                    print("DEBUG: Adding province difference to list")
                     differences.append(
                         {
                             "field": "address_province",
@@ -525,16 +438,10 @@ def create_party_from_openapi(party_type, vat_or_tax_code, use_full_data=False):
     # Aggiungi codice SDI se presente
     if data.get("sdiCode"):
         party_data["custom_codice_univoco"] = data["sdiCode"]
-        print(f"SDI Code trovato: {data['sdiCode']}")
-    else:
-        print("SDI Code NON trovato nei dati")
 
     # Aggiungi PEC se presente
     if data.get("pec"):
         party_data["pec"] = data["pec"]
-        print(f"PEC trovata: {data['pec']}")
-    else:
-        print("PEC NON trovata nei dati")
 
     # Prepara dati indirizzo se disponibili
     address_data = None
@@ -566,8 +473,6 @@ def create_party_from_openapi(party_type, vat_or_tax_code, use_full_data=False):
                 "is_primary_address": 1,
                 "is_shipping_address": 0,
             }
-
-    print(f"PARTY_DATA FINALE: {json.dumps(party_data, indent=2)}")
 
     return {
         "party_data": party_data,
