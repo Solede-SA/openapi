@@ -88,11 +88,6 @@ def _get_uom():
     return fatture_passive.get_default_uom()
 
 
-def _get_tax_account(tax_rate, company):
-    """Wrapper per retrocompatibilità - usa italian_invoice"""
-    return fatture_passive.get_tax_account(tax_rate, company)
-
-
 def get_country_name(country_code):
     """Wrapper per retrocompatibilità - usa italian_invoice"""
     return fatture_passive.get_country_name(country_code)
