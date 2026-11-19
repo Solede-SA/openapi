@@ -3,7 +3,7 @@ import json
 import openapi.tools.common_data as common_data
 import requests
 
-from openapi.api._client import DEFAULT_TIMEOUT_SEC
+from openapi.api._client import DEFAULT_TIMEOUT_SEC, describe
 
 
 def get_company_doc():
@@ -136,13 +136,15 @@ def get_company_start_data(vat_or_tax_code):
 
     try:
         response = requests.get(url, headers=headers, timeout=DEFAULT_TIMEOUT_SEC)
-
-        response_data = response.json()
+        # Il codice prima del corpo: una risposta d'errore può non essere JSON (pagina d'errore), e il
+        # registro delle ricerche deve dire che cosa ha risposto OpenAPI, non che il JSON è illeggibile.
+        if response.status_code == 204:  # risposta vuota: il codice non c'è (per esempio un ente col solo codice fiscale)
+            return {"error": "Nessuna azienda con questo codice nel Registro delle Imprese (OpenAPI 204)"}
         if response.status_code == 406:
-            message = response_data.get("message", "P.IVA/CF non valido")
-            return {"error": f"Partita IVA non valida: {message}", "details": response_data}
+            return {"error": f"Partita IVA non valida per OpenAPI ({describe(response)})"}
         if response.status_code != 200:
-            return {"error": response_data.get("message", f"Errore API: {response.status_code}"), "details": response_data}
+            return {"error": f"OpenAPI IT-advanced ha risposto {describe(response)}"}
+        response_data = response.json()
         # IT-advanced restituisce un array in "data" quando success=true
         data = response_data.get("data")
         if not (response_data.get("success") and data):

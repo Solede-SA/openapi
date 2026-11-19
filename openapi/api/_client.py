@@ -105,11 +105,7 @@ class OpenApiService:
 	def raise_error(self, method: str, path: str, response: requests.Response):
 		"""Errore esplicito col corpo della risposta: senza, davanti a un 422 si resta a indovinare
 		quale campo il servizio ha rifiutato."""
-		try:
-			body = response.json()
-		except ValueError:
-			body = response.text[:500]
-		frappe.throw(f"OpenAPI {self.name} {method} {path} → {response.status_code}: {body}")
+		frappe.throw(f"OpenAPI {self.name} {method} {path} → {describe(response)}")
 
 	# --- chiamata ------------------------------------------------------------
 	def request(self, method: str, path: str, *, token=None, json=None, params=None, timeout=DEFAULT_TIMEOUT_SEC):
@@ -146,6 +142,15 @@ def resolve_token(token=None) -> str:
 		f"Imposta Company.custom_open_api_token, oppure passa token esplicito."
 	)
 	return ""  # irraggiungibile: frappe.throw solleva
+
+
+def describe(response: requests.Response) -> str:
+	"""Codice e corpo di una risposta d'errore, JSON o testo (una pagina d'errore non è JSON)."""
+	try:
+		body = response.json()
+	except ValueError:
+		body = response.text[:500]
+	return f"{response.status_code}: {body}"
 
 
 def unwrap(body):
