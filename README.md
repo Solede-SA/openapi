@@ -25,7 +25,7 @@ App Frappe/ERPNext per integrazione con servizi **OpenAPI.it** per fatturazione 
 
 ```bash
 # Ottieni l'app da GitHub
-bench get-app https://github.com/Solede-SA/openapi.git
+bench get-app --branch version-16 https://github.com/Solede-SA/openapi.git
 
 # Installa nel sito
 bench --site [nome-sito] install-app openapi
