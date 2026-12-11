@@ -24,6 +24,7 @@ SERVICES = {
 	"Docuengine": "https://docuengine.openapi.com",
 	"eSignature": "https://esignature.openapi.com",
 	"SMS": "https://sms.openapi.com",
+	"OAuth": "https://oauth.openapi.com",
 }
 
 

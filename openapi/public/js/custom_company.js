@@ -62,6 +62,24 @@ frappe.ui.form.on('Company', {
             }
         })
     },
+    custom_rinnova_token_openapi: function (frm) {
+        // Il rinnovo legge email e chiave dal database: con modifiche non salvate userebbe i valori vecchi.
+        if (frm.is_dirty()) {
+            frappe.throw(__("Salvare la società prima di rinnovare il token."));
+        }
+        frappe.call({
+            method: "openapi.api.oauth.renew_now",
+            args: { company: frm.doc.name },
+            freeze: true,
+            callback: function (r) {
+                frappe.show_alert({
+                    message: __("Token rinnovato: scade il {0}", [frappe.datetime.str_to_user(r.message)]),
+                    indicator: "green",
+                });
+                frm.reload_doc();
+            }
+        })
+    },
     custom_invia_configurazione: function (frm) {
         frappe.call({
             type: "POST",

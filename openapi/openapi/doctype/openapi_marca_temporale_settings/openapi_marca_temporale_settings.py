@@ -7,6 +7,8 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
+from openapi.alerts import send_alert
+
 
 BASE_URL = "https://ws.marchetemporali.com"
 
@@ -156,32 +158,9 @@ def check_lotto_e_alert():
 
 def _invia_alert(available, soglia):
     """Invia alert ai System Manager."""
-    recipients = _get_alert_recipients()
-    if not recipients:
-        return
-
-    frappe.sendmail(
-        recipients=recipients,
-        subject=f"[Alert] Marche temporali in esaurimento: {available} disponibili",
-        message=(
-            f"<p>Il lotto di marche temporali ha solo <strong>{available}</strong> "
-            f"marche disponibili (soglia: {soglia}).</p>"
-            f"<p>Accedi a OpenApi Marca Temporale Settings per acquistare un nuovo lotto.</p>"
-        ),
-        now=True,
+    send_alert(
+        f"[Alert] Marche temporali in esaurimento: {available} disponibili",
+        f"<p>Il lotto di marche temporali ha solo <strong>{available}</strong> "
+        f"marche disponibili (soglia: {soglia}).</p>"
+        f"<p>Accedi a OpenApi Marca Temporale Settings per acquistare un nuovo lotto.</p>",
     )
-
-
-def _get_alert_recipients():
-    """Restituisce le email dei System Manager."""
-    users = frappe.get_all(
-        "Has Role",
-        filters={"role": "System Manager", "parenttype": "User"},
-        fields=["parent"],
-    )
-    emails = []
-    for u in users:
-        user = frappe.get_doc("User", u.parent)
-        if user.enabled and user.email and user.email != "Administrator":
-            emails.append(user.email)
-    return emails

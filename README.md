@@ -49,6 +49,7 @@ Registrati su [OpenAPI.it](https://www.openapi.it) e ottieni:
 Vai in **Company** → Seleziona la tua azienda e compila:
 
 - **OpenAPI Token**: Incolla il token API di OpenAPI.it
+- **Open Api Key** (la «API Key» di produzione della console: 32 caratteri, non è il token) ed **Email dell'account Openapi**: servono al rinnovo. Il token dura al massimo un anno; ogni mese il gestionale lo riporta a un anno di vita senza cambiarne la stringa e scrive la data in **Scadenza del token**. Il pulsante **Rinnova il token** lo fa subito. Un rinnovo fallito finisce nel registro degli errori e in un'email ai System Manager.
 - **OpenAPI Webhook URL**: Auto-generato (es. `https://tuosito.com/api/method/openapi.api.sdi.callback.handle_webhook`)
 
 ### 3. Configurazione OpenAPI Services

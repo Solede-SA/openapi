@@ -152,6 +152,10 @@ scheduler_events = {
 	"daily": [
 		"openapi.openapi.doctype.openapi_marca_temporale_settings.openapi_marca_temporale_settings.check_lotto_e_alert",
 	],
+	# Il token di openapi.com dura al massimo un anno: ogni mese lo si riporta a un anno di vita.
+	"monthly": [
+		"openapi.api.oauth.renew_all",
+	],
 	"cron": {
 		"*/10 * * * *": [
 			"openapi.api.aziende.negativita_persona.poll_pending_requests",
