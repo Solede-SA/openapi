@@ -25,6 +25,7 @@ SERVICES = {
 	"eSignature": "https://esignature.openapi.com",
 	"SMS": "https://sms.openapi.com",
 	"OAuth": "https://oauth.openapi.com",
+	"Risk": "https://risk.openapi.com",
 }
 
 

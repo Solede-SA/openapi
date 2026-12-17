@@ -108,11 +108,15 @@ class OpenApiService:
 		frappe.throw(f"OpenAPI {self.name} {method} {path} → {describe(response)}")
 
 	# --- chiamata ------------------------------------------------------------
-	def request(self, method: str, path: str, *, token=None, json=None, params=None, timeout=DEFAULT_TIMEOUT_SEC):
+	def request(
+		self, method: str, path: str, *, token=None, json=None, params=None, timeout=DEFAULT_TIMEOUT_SEC,
+		none_on_not_found=False,
+	):
 		"""Chiamata REST al servizio: risposta già scartata dell'involucro `data`, errore fail-loud.
 
 		`path` è relativo alla base (es. `/messages/{id}`) e finisce nel messaggio d'errore così
-		com'è, per rendere leggibile quale chiamata è fallita."""
+		com'è, per rendere leggibile quale chiamata è fallita. `none_on_not_found`: per chi cerca
+		qualcosa che può non esserci, il 404 è una risposta (None) e non un errore."""
 		response = requests.request(
 			method,
 			f"{self.base_url()}{path}",
@@ -121,6 +125,8 @@ class OpenApiService:
 			params=params,
 			timeout=timeout,
 		)
+		if none_on_not_found and response.status_code == 404:
+			return None
 		if response.status_code >= 400:
 			self.raise_error(method, path, response)
 		return unwrap(response.json())

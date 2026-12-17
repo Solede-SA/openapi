@@ -47,7 +47,7 @@ frappe.provide("openapi.credit_check");
 		dialog.$wrapper.find(".modal-dialog").css("max-width", width);
 	}
 
-	// data: risposta di Credit Scoring Advanced; opts.outcome: esito del DAE Order; opts.on_save: azione «Salva nel Cliente»
+	// data: risposta di Credit Scoring Advanced o del punteggio completo, che elenca anche le negatività; opts.outcome: esito del DAE Order; opts.on_save: azione «Salva nel Cliente»
 	openapi.credit_check.show_score = function (data, { title = __("Verifica Creditizia"), outcome, on_save } = {}) {
 		const outcome_html = outcome
 			? `<div class="text-center mb-4">${badge(OUTCOMES[outcome][0], OUTCOMES[outcome][1], "1.2em")}</div>`
@@ -63,7 +63,9 @@ frappe.provide("openapi.credit_check");
 			</div>
 			<table class="table table-bordered"><tbody>
 				<tr><th style="width: 40%;">Limite di Credito Operativo</th><td><strong>${text(euro(data.operational_credit_limit))}</strong></td></tr>
-				<tr><th>Indice di Rischio (1-990)</th><td>${text(data.risk_severity)}</td></tr>
+				${data.negativities
+					? `<tr><th>Negatività, anche degli amministratori</th><td><strong>${text(data.negativities.join(", ") || "Nessuna")}</strong></td></tr>`
+					: `<tr><th>Indice di Rischio (1-990)</th><td>${text(data.risk_severity)}</td></tr>`}
 				<tr><th>Ragione Sociale</th><td>${text(data.organization_name)}</td></tr>
 				<tr><th>Partita IVA</th><td>${text(data.vat)}</td></tr>
 				<tr><th>Codice Fiscale</th><td>${text(data.tax)}</td></tr>

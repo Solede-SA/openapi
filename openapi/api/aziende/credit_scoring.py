@@ -139,6 +139,10 @@ def save_credit_score_to_customer(customer_name, credit_data):
     if "risk_severity" in credit_data:
         customer.custom_credit_risk_severity = credit_data.get("risk_severity")
 
+    # Solo il punteggio completo (full_credit_score.py) dice quali negatività ci sono
+    if "negativities" in credit_data:
+        customer.custom_credit_negativities = ", ".join(credit_data["negativities"])
+
     # Salva la data dell'ultima verifica
     customer.custom_credit_score_date = frappe.utils.now()
 

@@ -63,10 +63,13 @@ Vai in **OpenAPI Services** e crea i seguenti record:
 | `Credit Scoring Advanced` | `https://risk.openapi.com` |
 | `Negativita Persona` | `https://risk.openapi.com` |
 
+`Risk` (`https://risk.openapi.com`), usato dal punteggio completo, lo crea da sola la migrazione.
+
 Questi servizi sono necessari per le diverse funzionalità:
 - **Company Start / Company**: Ricerca aziende per P.IVA/CF e ragione sociale
 - **Credit Scoring Advanced**: Verifica creditizia clienti azienda (richiede abbonamento specifico)
 - **Negativita Persona**: Verifica protesti, pregiudizievoli e procedure concorsuali per persone fisiche
+- **Risk**: punteggio completo delle aziende (protesti e procedure, anche sugli amministratori) e suo monitoraggio settimanale (`openapi/api/aziende/full_credit_score.py`)
 
 ## 🚀 Utilizzo
 
