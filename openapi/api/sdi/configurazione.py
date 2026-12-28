@@ -27,7 +27,7 @@ def create_business_register(data):
         import italian_invoice.utilities.fatture as fatture
 
         data = prepare_data(data)
-        company = frappe.get_doc("Company", data["name"])
+        company = frappe.get_doc("Company", data["name"], check_permission="write")
 
         # Ottieni provider e configura business register
         provider = fatture.get_sdi_provider(company.name)
@@ -46,7 +46,7 @@ def update_business_register(data):
     import italian_invoice.utilities.fatture as fatture
 
     data = prepare_data(data)
-    company = frappe.get_doc("Company", data["name"])
+    company = frappe.get_doc("Company", data["name"], check_permission="write")
 
     provider = fatture.get_sdi_provider(company.name)
     result = provider.update_business_register(company, data)
@@ -81,7 +81,7 @@ def send_configuration(data):
         import italian_invoice.utilities.fatture as fatture
 
         data = prepare_data(data)
-        company = frappe.get_doc("Company", data["name"])
+        company = frappe.get_doc("Company", data["name"], check_permission="write")
 
         # Ottieni provider e configura webhook
         provider = fatture.get_sdi_provider(company.name)
@@ -103,7 +103,7 @@ def check_business_register(data):
         data = prepare_data(data)
         frappe.log_error(f"Dati preparati: {data}", "SDI Check Business Log")
 
-        company = frappe.get_doc("Company", data["name"])
+        company = frappe.get_doc("Company", data["name"], check_permission="write")
         frappe.log_error(
             f"Company recuperata: {company.name}", "SDI Check Business Log"
         )

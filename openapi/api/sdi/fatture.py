@@ -9,7 +9,7 @@ def invia_fattura(docname, doctype):
     Wrapper per retrocompatibilità - usa il provider SDI configurato
     Mantiene la stessa interfaccia per compatibilità con codice esistente
     """
-    doc = frappe.get_doc(doctype, docname)
+    doc = frappe.get_doc(doctype, docname, check_permission="write")
     company = frappe.get_doc("Company", doc.company)
 
     # Ottieni provider configurato per la company
@@ -82,7 +82,7 @@ def download(docname, doctype, type):
     """
     Wrapper per retrocompatibilità - usa il provider SDI configurato
     """
-    doc = frappe.get_doc(doctype, docname)
+    doc = frappe.get_doc(doctype, docname, check_permission="read")
     company = frappe.get_doc("Company", doc.company)
 
     # Ottieni UUID

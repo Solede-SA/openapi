@@ -1,12 +1,14 @@
-import hmac
 import json
 import logging
 import os
 
 import frappe
-from frappe import _
 import pytz
 from dateutil.parser import parse
+
+# Gli avvisi di openapi.it arrivano col token dell'utente degli avvisi (l'«Auth Header» della Company): mai senza
+# utente, e solo da chi ha questo ruolo.
+ALERT_ROLE = "System Manager"
 
 # Configurazione logger
 logger = logging.getLogger("openapi.sdi")
@@ -40,40 +42,6 @@ def log_sdi_webhook(event_type, payload, fiscal_id=None, company=None, result=No
     log.insert(ignore_permissions=True)
     frappe.db.commit()
     return log
-
-
-def search_value_in_json(data, target_key):
-    """
-    Cerca ricorsivamente un valore in una struttura JSON dato un determinato nome di chiave o un percorso parziale.
-
-    :param data: La struttura JSON in cui cercare.
-    :param target_key: Il nome della chiave del valore da cercare o un percorso parziale.
-    :return: Una lista di valori trovati per la chiave specificata o il percorso parziale.
-    """
-    keys = target_key.split(".")
-
-    def search(data, keys):
-        if not keys:
-            yield data
-            return
-
-        current_key = keys[0]
-        remaining_keys = keys[1:]
-
-        if isinstance(data, dict):
-            for key, value in data.items():
-                if key == current_key:
-                    yield from search(value, remaining_keys)
-                if isinstance(value, (dict, list)):
-                    yield from search(value, keys)
-        elif isinstance(data, list):
-            for item in data:
-                yield from search(item, keys)
-
-    results = list(search(data, keys))
-    if len(results) == 1:
-        return results[0]
-    return results
 
 
 def get_data_ok(request):
@@ -165,34 +133,16 @@ def save_notifica(data_ok):
     fattura.save()
 
 
-def authorize_guest_callback(data):
-    """openapi.it chiama senza sessione Frappe: la Company destinataria (Partita IVA del cessionario nel
-    payload) deve avere `custom_auth_header`, inviato a openapi.it con la configurazione dei callback, e la
-    richiesta deve riportarlo nell'intestazione Authorization. Una richiesta già autenticata (header con
-    un token Frappe) passa."""
-    if frappe.session.user != "Guest":
-        return
-    # search_value_in_json dà una lista se il percorso manca o compare più volte: vale solo un'unica Partita IVA
-    vat_id = search_value_in_json(data, "cessionario_committente.dati_anagrafici.id_fiscale_iva.id_codice")
-    expected = frappe.db.get_value("Company", {"tax_id": vat_id}, "custom_auth_header") if isinstance(vat_id, str) and vat_id else None
-    provided = frappe.get_request_header("Authorization") or ""
-    if not expected or not hmac.compare_digest(provided, expected):
-        frappe.throw(_("Callback non autorizzato"), frappe.AuthenticationError)
-
-
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def supplier_invoice():
     """
-    Wrapper per retrocompatibilità - delega al provider SDI
-    Mantiene allow_guest=True per compatibilità con il callback openapi.it.
-
-    Il webhook arriva come Guest (openapi.it non si autentica come utente Frappe) e deve portare
-    il segreto condiviso della Company (authorize_guest_callback); il processing legge Company /
-    Purchase Invoice / Supplier che Guest non vede, quindi eleviamo a Administrator per la durata
-    dell'elaborazione.
+    Fattura passiva in arrivo da openapi.it, che si presenta col token dell'utente degli avvisi (l'«Auth Header»
+    della Company, inviato a openapi.it con la configurazione): mai una chiamata senza utente. Passa solo un
+    System Manager: l'elaborazione gira poi come Administrator, perché legge Company, Purchase Invoice e Supplier
+    qualunque siano i permessi di chi chiama, e una fattura inventata finirebbe in contabilità.
     """
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
-    authorize_guest_callback(data)
     original_user = frappe.session.user
     frappe.set_user("Administrator")
     try:
@@ -215,8 +165,9 @@ def supplier_invoice():
         frappe.set_user(original_user)
 
 
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist()
 def cutomer_invoice():
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     try:
         data_ok = get_data_ok(frappe.request.data)
@@ -228,25 +179,28 @@ def cutomer_invoice():
         raise
 
 
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist()
 def invoice_status_quarantena():
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("invoice-status-quarantena", data, result="Received")
     return "OK from invoice_status_quarantena"
 
 
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist()
 def invoice_status_invoice_error():
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("invoice-status-invoice-error", data, result="Received")
     return "OK from invoice_status_invoice_error"
 
 
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist()
 def customer_notification():
     """
     Wrapper per retrocompatibilità - delega al provider SDI
     """
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     try:
         import italian_invoice.utilities.fatture as fatture
@@ -266,18 +220,20 @@ def customer_notification():
         raise
 
 
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist()
 def legal_storage_missing_vat():
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("legal-storage-missing-vat", data, result="Received")
     return "OK from legal_storage_missing_vat"
 
 
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist()
 def legal_storage_receipt():
     """
     Wrapper per retrocompatibilità - delega al provider SDI
     """
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     try:
         import italian_invoice.utilities.fatture as fatture
