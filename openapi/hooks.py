@@ -5,7 +5,7 @@ app_description = "Gestione OpenApi"
 app_email = "info@solede.com"
 app_license = "AGPLv3"
 # import di modulo: italian_invoice.utilities.fatture (api/sdi/fatture, api/eInvoice)
-required_apps = ["italian_invoice"]
+required_apps = ["italian_invoice", "solede_common"]
 
 # Includes in <head>
 # ------------------
@@ -262,7 +262,14 @@ doctype_list_js = {
     "Sales Invoice": "public/js/custom_sales_invoice_list.js",
 }
 
+# Gli avvisi di openapi.it arrivano come utente degli avvisi, un Website User: sui siti che chiudono /api agli
+# utenti del portale (solede_common.portal_gate) i richiami devono stare nell'elenco. Il modulo espone solo
+# quelli, e accettano solo il ruolo di quell'utente (api/sdi/callback.py).
+portal_api_allowlist = ["/api/method/openapi.api.sdi.callback."]
+
 fixtures = [
+    # Il ruolo dell'utente con cui openapi.it si presenta ai nostri avvisi (callback.ALERT_ROLE)
+    {"dt": "Role", "filters": [["name", "in", ["Avvisi SDI"]]]},
     {"dt": "Desktop Icon", "filters": [["app", "=", "openapi"]]},
     {
         "dt": "Custom Field",

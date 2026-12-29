@@ -5,10 +5,23 @@ import os
 import frappe
 import pytz
 from dateutil.parser import parse
+from solede_common.guest_api import api_user_auth_header
+from solede_common.permissions import as_administrator
 
-# Gli avvisi di openapi.it arrivano col token dell'utente degli avvisi (l'«Auth Header» della Company): mai senza
-# utente, e solo da chi ha questo ruolo.
-ALERT_ROLE = "System Manager"
+# Gli avvisi di openapi.it arrivano col token dell'utente degli avvisi: mai senza utente, e solo da chi ha questo
+# ruolo. L'utente è un Website User che ha solo quello: col suo token non si apre il Desk e non si legge nulla.
+ALERT_ROLE = "Avvisi SDI"
+ALERT_USER = "avvisi_sdi@solede.com"
+# Fase di passaggio: finché openapi.it non ha ricevuto la configurazione nuova manda ancora il token del vecchio
+# utente, un System Manager. Si toglie col rilascio successivo, quando gli avvisi arrivano dall'utente nuovo:
+# insieme va cancellato il campo «Auth Header» della Company (ora nascosto, nessuno lo legge più), che conserva
+# quel vecchio token.
+ALLOWED_ROLES = (ALERT_ROLE, "System Manager")
+
+
+def alert_auth_header() -> str:
+    """L'intestazione che openapi.it rimanda a ogni avviso (parte della configurazione che gli inviamo)."""
+    return api_user_auth_header(ALERT_USER, ALERT_ROLE, "Avvisi SDI")
 
 # Configurazione logger
 logger = logging.getLogger("openapi.sdi")
@@ -77,6 +90,9 @@ def get_data_ok(request):
         )
         stato = data["data"].get("status", "")
 
+    # Solo testo: una lista arriverebbe a Frappe come operatore e sceglierebbe una transazione qualunque.
+    if not isinstance(uuid, str):
+        frappe.throw("UUID non valido nel webhook")
     lista_transazioni = frappe.get_list(
         "Transazione SDI",
         filters={"uuid": uuid},
@@ -136,19 +152,18 @@ def save_notifica(data_ok):
 @frappe.whitelist()
 def supplier_invoice():
     """
-    Fattura passiva in arrivo da openapi.it, che si presenta col token dell'utente degli avvisi (l'«Auth Header»
-    della Company, inviato a openapi.it con la configurazione): mai una chiamata senza utente. Passa solo un
-    System Manager: l'elaborazione gira poi come Administrator, perché legge Company, Purchase Invoice e Supplier
-    qualunque siano i permessi di chi chiama, e una fattura inventata finirebbe in contabilità.
+    Fattura passiva in arrivo da openapi.it, che si presenta col token dell'utente degli avvisi (inviato a
+    openapi.it con la configurazione): mai una chiamata senza utente. Passa solo quell'utente: l'elaborazione
+    gira poi come Administrator, perché legge Company, Purchase Invoice e Supplier, su cui l'utente degli avvisi
+    non ha permessi, e una fattura inventata finirebbe in contabilità.
     """
-    frappe.only_for(ALERT_ROLE)
+    frappe.only_for(ALLOWED_ROLES)
     data = json.loads(frappe.request.data)
-    original_user = frappe.session.user
-    frappe.set_user("Administrator")
     try:
         import italian_invoice.utilities.fatture as fatture
 
-        result = fatture.handle_sdi_webhook("supplier_invoice", data)
+        with as_administrator():
+            result = fatture.handle_sdi_webhook("supplier_invoice", data)
 
         if result.get("success"):
             log_sdi_webhook("supplier-invoice", data, result="OK")
@@ -161,17 +176,16 @@ def supplier_invoice():
     except Exception as e:
         log_sdi_webhook("supplier-invoice", data, error=str(e))
         raise
-    finally:
-        frappe.set_user(original_user)
 
 
 @frappe.whitelist()
 def cutomer_invoice():
-    frappe.only_for(ALERT_ROLE)
+    frappe.only_for(ALLOWED_ROLES)
     data = json.loads(frappe.request.data)
     try:
-        data_ok = get_data_ok(frappe.request.data)
-        save_notifica(data_ok)
+        with as_administrator():
+            data_ok = get_data_ok(frappe.request.data)
+            save_notifica(data_ok)
         log_sdi_webhook("customer-invoice", data, result="OK")
         return "OK from customer_invoice"
     except Exception as e:
@@ -181,7 +195,7 @@ def cutomer_invoice():
 
 @frappe.whitelist()
 def invoice_status_quarantena():
-    frappe.only_for(ALERT_ROLE)
+    frappe.only_for(ALLOWED_ROLES)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("invoice-status-quarantena", data, result="Received")
     return "OK from invoice_status_quarantena"
@@ -189,7 +203,7 @@ def invoice_status_quarantena():
 
 @frappe.whitelist()
 def invoice_status_invoice_error():
-    frappe.only_for(ALERT_ROLE)
+    frappe.only_for(ALLOWED_ROLES)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("invoice-status-invoice-error", data, result="Received")
     return "OK from invoice_status_invoice_error"
@@ -200,12 +214,13 @@ def customer_notification():
     """
     Wrapper per retrocompatibilità - delega al provider SDI
     """
-    frappe.only_for(ALERT_ROLE)
+    frappe.only_for(ALLOWED_ROLES)
     data = json.loads(frappe.request.data)
     try:
         import italian_invoice.utilities.fatture as fatture
 
-        result = fatture.handle_sdi_webhook("customer_notification", data)
+        with as_administrator():
+            result = fatture.handle_sdi_webhook("customer_notification", data)
 
         if result.get("success"):
             log_sdi_webhook("customer-notification", data, result="OK")
@@ -222,7 +237,7 @@ def customer_notification():
 
 @frappe.whitelist()
 def legal_storage_missing_vat():
-    frappe.only_for(ALERT_ROLE)
+    frappe.only_for(ALLOWED_ROLES)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("legal-storage-missing-vat", data, result="Received")
     return "OK from legal_storage_missing_vat"
@@ -233,12 +248,13 @@ def legal_storage_receipt():
     """
     Wrapper per retrocompatibilità - delega al provider SDI
     """
-    frappe.only_for(ALERT_ROLE)
+    frappe.only_for(ALLOWED_ROLES)
     data = json.loads(frappe.request.data)
     try:
         import italian_invoice.utilities.fatture as fatture
 
-        result = fatture.handle_sdi_webhook("legal_storage_receipt", data)
+        with as_administrator():
+            result = fatture.handle_sdi_webhook("legal_storage_receipt", data)
 
         if result.get("success"):
             log_sdi_webhook("legal-storage-receipt", data, result="OK")

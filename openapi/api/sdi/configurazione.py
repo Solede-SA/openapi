@@ -1,6 +1,8 @@
 import frappe
 import requests
 
+from openapi.api.sdi.callback import alert_auth_header
+
 
 def get_service(name, endpoint="business_registry_configurations"):
     url = frappe.get_value("OpenApi Services", name, "url")
@@ -54,23 +56,6 @@ def update_business_register(data):
     return result
 
 
-def prepare_configuration(company):
-    fiscal_id = company.tax_id
-    callbacks = []
-
-    for webhook in company.custom_elenco_webhook:
-        callback = {
-            "event": webhook.event,
-            "url": company.custom_webhook_url + webhook.url,
-            "auth_header": company.custom_auth_header,
-        }
-        callbacks.append(callback)
-
-    configuration = {"fiscal_id": fiscal_id, "callbacks": callbacks}
-
-    return frappe.parse_json(configuration)
-
-
 @frappe.whitelist()
 def send_configuration(data):
     """
@@ -85,7 +70,9 @@ def send_configuration(data):
 
         # Ottieni provider e configura webhook
         provider = fatture.get_sdi_provider(company.name)
-        return provider.configure_webhooks(company)
+        # La risposta di openapi.it non torna al browser: può ripetere i richiami, token degli avvisi compreso.
+        provider.configure_webhooks(company, alert_auth_header())
+        return True
 
     except Exception as e:
         frappe.log_error(str(e), "SDI Configuration Error")
