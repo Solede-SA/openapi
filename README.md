@@ -91,9 +91,10 @@ Per clienti di tipo **Company** con P.IVA, è disponibile la verifica creditizia
 4. Clicca "Salva nel Cliente" per memorizzare i dati
 
 ```python
-# Via API
-result = frappe.call("openapi.api.aziende.credit_scoring.get_credit_score",
-                     vat_or_tax_code="12345678901")
+# Da codice Python (non è esposto via HTTP)
+from openapi.api.aziende.credit_scoring import get_credit_score
+
+result = get_credit_score("12345678901")
 
 # Ritorna:
 {
@@ -147,10 +148,10 @@ Per clienti di tipo **Individual** con codice fiscale, è disponibile la verific
 5. Visualizza: Protesti, Pregiudizievoli, Procedure Concorsuali
 
 ```python
-# Via API
-result = frappe.call("openapi.api.aziende.negativita_persona.request_negativita_check",
-                     fiscal_code="RSSMRA80A01H501U",
-                     customer_name="Mario Rossi")
+# Da codice Python (non è esposto via HTTP)
+from openapi.api.aziende import negativita_persona
+
+result = negativita_persona.request_negativita_check("RSSMRA80A01H501U", "Mario Rossi")
 
 # Ritorna:
 {
@@ -161,9 +162,7 @@ result = frappe.call("openapi.api.aziende.negativita_persona.request_negativita_
 }
 
 # Controlla stato
-result = frappe.call("openapi.api.aziende.negativita_persona.check_request_status",
-                     request_id="abc123",
-                     customer_name="Mario Rossi")
+result = negativita_persona.check_request_status("abc123", "Mario Rossi")
 ```
 
 **Nota**: Richiede abbonamento Negatività Persona su OpenAPI.it. L'API è asincrona e supporta callback webhook.

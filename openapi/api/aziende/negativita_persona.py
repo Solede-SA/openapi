@@ -14,7 +14,6 @@ def get_company_doc():
     return frappe.get_doc("Company", frappe.defaults.get_global_default("company"))
 
 
-@frappe.whitelist()
 def request_negativita_check(fiscal_code, customer_name=None):
     """
     Invia richiesta di verifica negatività per persona fisica o giuridica.
@@ -90,7 +89,6 @@ def request_negativita_check(fiscal_code, customer_name=None):
         return {"error": str(e)}
 
 
-@frappe.whitelist()
 def check_request_status(request_id, customer_name=None):
     """
     Controlla lo stato di una richiesta di verifica negatività.
@@ -158,7 +156,6 @@ def check_request_status(request_id, customer_name=None):
         return {"error": str(e)}
 
 
-@frappe.whitelist()
 def get_negativita_details(request_id):
     """
     Ottiene i dettagli della verifica negatività completata.
@@ -252,6 +249,12 @@ def save_negativita_to_customer(customer_name, data):
 
 
 @frappe.whitelist()
+def request_customer_negativita(customer_name: str):
+    """Il pulsante «Verifica negatività» del Cliente nel Desk."""
+    frappe.has_permission("Customer", "write", doc=customer_name, throw=True)
+    return get_customer_negativita(customer_name)
+
+
 def get_customer_negativita(customer_name):
     """
     Avvia verifica negatività per un cliente esistente.
@@ -279,7 +282,7 @@ def get_customer_negativita(customer_name):
 
 
 @frappe.whitelist()
-def check_customer_negativita_status(customer_name):
+def check_customer_negativita_status(customer_name: str):
     """
     Controlla lo stato della verifica negatività per un cliente.
 
@@ -289,7 +292,7 @@ def check_customer_negativita_status(customer_name):
     Returns:
         dict con stato e risultati
     """
-    customer = frappe.get_doc("Customer", customer_name)
+    customer = frappe.get_doc("Customer", customer_name, check_permission="write")
 
     request_id = customer.custom_negativita_request_id
 

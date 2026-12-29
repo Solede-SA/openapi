@@ -149,7 +149,7 @@ function request_negativita_check(frm) {
     });
 
     frappe.call({
-        method: "openapi.api.aziende.negativita_persona.get_customer_negativita",
+        method: "openapi.api.aziende.negativita_persona.request_customer_negativita",
         args: { customer_name: frm.doc.name },
         callback: function(r) {
             if (r.message) {

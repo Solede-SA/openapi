@@ -4,7 +4,7 @@ import frappe
 
 
 @frappe.whitelist()
-def invia_fattura(docname, doctype):
+def invia_fattura(docname: str, doctype: str):
     """
     Wrapper per retrocompatibilità - usa il provider SDI configurato
     Mantiene la stessa interfaccia per compatibilità con codice esistente
@@ -29,7 +29,7 @@ def invia_fattura(docname, doctype):
 
 
 @frappe.whitelist()
-def verifica_stato_sdi(docname, doctype):
+def verifica_stato_sdi(docname: str, doctype: str):
     """
     Emergenza SDI: interroga il provider per lo stato reale di una fattura già
     inviata e riallinea Transazione SDI se una notifica non ha mai aggiornato
@@ -46,7 +46,7 @@ def verifica_stato_sdi(docname, doctype):
 
 
 @frappe.whitelist()
-def forza_reinvio_sdi(docname, doctype, motivo):
+def forza_reinvio_sdi(docname: str, doctype: str, motivo: str):
     """
     Emergenza SDI: forza il reinvio della fattura a SDI anche se già in stato
     "Inviata". Da usare solo quando è confermato (es. tramite verifica_stato_sdi)
@@ -78,7 +78,7 @@ def forza_reinvio_sdi(docname, doctype, motivo):
 
 
 @frappe.whitelist()
-def download(docname, doctype, type):
+def download(docname: str, doctype: str, type: str):
     """
     Wrapper per retrocompatibilità - usa il provider SDI configurato
     """

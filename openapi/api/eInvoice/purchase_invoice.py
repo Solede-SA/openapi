@@ -5,7 +5,7 @@ from italian_invoice.utilities import fatture_passive
 
 
 @frappe.whitelist()
-def get_or_create_supplier(supplier_vat_id, fattura_fornitori_sdi):
+def get_or_create_supplier(supplier_vat_id: str, fattura_fornitori_sdi: str):
     """
     Wrapper per retrocompatibilità - usa italian_invoice
 
@@ -16,40 +16,25 @@ def get_or_create_supplier(supplier_vat_id, fattura_fornitori_sdi):
     Returns:
         dict: Dati del fornitore (esistente o appena creato)
     """
-    try:
-        # Se viene passato il documento SDI, recupera i dati
-        if fattura_fornitori_sdi and frappe.db.exists(
-            "Fattura Fornitori SDI", fattura_fornitori_sdi
-        ):
-            sdi_doc = frappe.get_doc("Fattura Fornitori SDI", fattura_fornitori_sdi)
-            invoice_data = json.loads(sdi_doc.dati_fattura)
-        else:
-            invoice_data = {}
-
-        # Delega a italian_invoice
-        return fatture_passive.get_or_create_supplier(supplier_vat_id, invoice_data)
-
-    except Exception as e:
-        frappe.log_error(f"Errore wrapper get_or_create_supplier: {str(e)}")
-        return {"success": False, "error": str(e)}
+    sdi_doc = frappe.get_doc("Fattura Fornitori SDI", fattura_fornitori_sdi, check_permission="write")
+    return fatture_passive.get_or_create_supplier(supplier_vat_id, json.loads(sdi_doc.dati_fattura))
 
 
 @frappe.whitelist()
 def process_supplier_invoice(
-    json_data_string, fattura_fornitori_sdi, item_mappings=None, remember_mappings=None
+    json_data_string: str,
+    fattura_fornitori_sdi: str,
+    item_mappings: str | list | dict | None = None,
+    remember_mappings: str | list | dict | None = None,
 ):
     """
     Wrapper per retrocompatibilità - delega a italian_invoice
     Mantiene la stessa interfaccia per compatibilità con codice esistente
     """
-    try:
-        return fatture_passive.process_supplier_invoice(
-            json_data_string, fattura_fornitori_sdi, item_mappings, remember_mappings
-        )
-
-    except Exception as e:
-        frappe.log_error(f"Errore wrapper process_supplier_invoice: {str(e)}")
-        frappe.throw(f"Errore importazione: {str(e)}")
+    frappe.has_permission("Fattura Fornitori SDI", "write", doc=fattura_fornitori_sdi, throw=True)
+    return fatture_passive.process_supplier_invoice(
+        json_data_string, fattura_fornitori_sdi, item_mappings, remember_mappings
+    )
 
 
 # Wrapper per funzioni helper - manteniamo per retrocompatibilità
@@ -97,8 +82,3 @@ def _get_item_code(line):
     """Wrapper per retrocompatibilità - usa italian_invoice"""
     return fatture_passive.get_or_create_item_code(line)
 
-
-@frappe.whitelist()
-def check_document_type(document_type_code):
-    """Wrapper per retrocompatibilità - usa italian_invoice"""
-    return fatture_passive.check_document_type(document_type_code)

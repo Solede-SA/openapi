@@ -153,9 +153,9 @@ def validate_and_geocode_address_hook(doc, method=None):
 
 
 @frappe.whitelist()
-def refresh_address_geocode(address_name):
+def refresh_address_geocode(address_name: str):
     """Riapplica il geocoding su un Address esistente, anche se i campi non sono cambiati."""
-    addr = frappe.get_doc("Address", address_name)
+    addr = frappe.get_doc("Address", address_name, check_permission="write")
     validate_and_geocode_address(addr, force=True)
     addr.flags.ignore_permissions = True
     addr.save()
@@ -178,13 +178,13 @@ def _build_recognized_line1(geo: dict) -> str:
 
 
 @frappe.whitelist()
-def get_geocode_suggestions(address_name):
+def get_geocode_suggestions(address_name: str):
     """
     Ritorna i diff tra i campi Address correnti e quelli riconosciuti dal
     geocoder (parsando geocode_payload). Nessuna chiamata API, solo lettura.
     """
     import json
-    addr = frappe.get_doc("Address", address_name)
+    addr = frappe.get_doc("Address", address_name, check_permission="read")
     raw = addr.get("geocode_payload") or ""
     if not raw:
         return {"available": False, "differences": []}
@@ -222,7 +222,7 @@ def get_geocode_suggestions(address_name):
 
 
 @frappe.whitelist()
-def apply_geocode_suggestions(address_name, fields):
+def apply_geocode_suggestions(address_name: str, fields: str | list):
     """
     Applica le correzioni riconosciute dal geocoder ai campi specificati.
 
@@ -231,6 +231,7 @@ def apply_geocode_suggestions(address_name, fields):
     get_geocode_suggestions e lo scrive sul doc; al save() l'hook before_save
     rigenera il geocoding (di solito porta status a OK).
     """
+    addr = frappe.get_doc("Address", address_name, check_permission="write")
     import json
     if isinstance(fields, str):
         fields = json.loads(fields)
@@ -242,7 +243,6 @@ def apply_geocode_suggestions(address_name, fields):
         frappe.throw("Nessun suggerimento disponibile per questo indirizzo")
     by_field = {d["field"]: d["suggested"] for d in suggestions["differences"]}
 
-    addr = frappe.get_doc("Address", address_name)
     applied = []
     for field in fields:
         if field in by_field:

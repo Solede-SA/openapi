@@ -97,7 +97,7 @@ window.OpenAPIPartyUtils = {
 
             frappe.call({
                 method: "openapi.api.aziende.company_start.search_companies",
-                args: { filters: filters },
+                args: { filters: filters, party_type: party_type },
                 callback: function(r) {
                     enable_search_button();
                     if (r.message) {
@@ -125,8 +125,8 @@ window.OpenAPIPartyUtils = {
             });
         } else {
             frappe.call({
-                method: "openapi.api.aziende.company_start.get_company_start_data",
-                args: { vat_or_tax_code: search_text },
+                method: "openapi.api.aziende.company_start.get_company_for_party",
+                args: { party_type: party_type, vat_or_tax_code: search_text },
                 callback: function(r) {
                     enable_search_button();
                     if (r.message) {

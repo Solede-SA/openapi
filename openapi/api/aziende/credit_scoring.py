@@ -4,6 +4,7 @@
 import frappe
 import json
 import requests
+from urllib.parse import quote
 import openapi.tools.common_data as common_data
 
 
@@ -21,7 +22,6 @@ def has_negative_events(credit_data):
     return credit_data.get("risk_score_description") in NEGATIVE_EVENTS_DESCRIPTIONS
 
 
-@frappe.whitelist()
 def get_credit_score(vat_or_tax_code):
     """
     Recupera il credit score di un'azienda tramite OpenAPI Credit Scoring Advanced.
@@ -44,7 +44,7 @@ def get_credit_score(vat_or_tax_code):
     if risultato_cache is not None:
         return risultato_cache
 
-    url = common_data.get_service("Credit Scoring Advanced", f"IT-creditscore-advanced/{vat_or_tax_code}")
+    url = common_data.get_service("Credit Scoring Advanced", f"IT-creditscore-advanced/{quote(vat_or_tax_code, safe='')}")
     company = get_company_doc()
 
     if not company.custom_open_api_token:
@@ -88,7 +88,7 @@ def get_credit_score(vat_or_tax_code):
 
 
 @frappe.whitelist()
-def get_customer_credit_score(customer_name):
+def get_customer_credit_score(customer_name: str):
     """
     Recupera il credit score di un cliente esistente.
 
@@ -98,7 +98,7 @@ def get_customer_credit_score(customer_name):
     Returns:
         dict con i dati del credit score
     """
-    customer = frappe.get_doc("Customer", customer_name)
+    customer = frappe.get_doc("Customer", customer_name, check_permission="write")
 
     if customer.customer_type != "Company":
         return {"error": "La verifica creditizia è disponibile solo per clienti di tipo Azienda"}
@@ -110,7 +110,7 @@ def get_customer_credit_score(customer_name):
 
 
 @frappe.whitelist()
-def save_credit_score_to_customer(customer_name, credit_data):
+def save_credit_score_to_customer(customer_name: str, credit_data: str | dict):
     """
     Salva i dati del credit score nei custom fields del cliente.
 
@@ -121,7 +121,7 @@ def save_credit_score_to_customer(customer_name, credit_data):
     if isinstance(credit_data, str):
         credit_data = json.loads(credit_data)
 
-    customer = frappe.get_doc("Customer", customer_name)
+    customer = frappe.get_doc("Customer", customer_name, check_permission="write")
 
     # Aggiorna i custom fields
     if "rating" in credit_data:

@@ -25,7 +25,7 @@ class TestNegativitaPersona(IntegrationTestCase):
 			p.start()
 			self.addCleanup(p.stop)
 		if not frappe.db.exists("Customer", CUSTOMER_NAME):
-			frappe.get_doc({"doctype": "Customer", "customer_name": CUSTOMER_NAME, "customer_type": "Company", "tax_id": "00946130945"}).insert(ignore_permissions=True)
+			frappe.get_doc({"doctype": "Customer", "customer_name": CUSTOMER_NAME, "customer_type": "Company", "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}), "tax_id": "00946130945"}).insert(ignore_permissions=True, set_name=CUSTOMER_NAME)
 
 	def _post(self, fiscal_code):
 		response = MagicMock(status_code=200)

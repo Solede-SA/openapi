@@ -12,8 +12,10 @@ required_apps = ["italian_invoice", "solede_common"]
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/openapi/css/openapi.css"
+# In produzione i file sotto /assets restano nella cache del browser per un anno: un file che cambia i
+# metodi che chiama va incluso come bundle, che ha nel nome un'impronta nuova a ogni build.
 app_include_js = [
-    "/assets/openapi/js/openapi_party_utils.js",
+    "openapi_party_utils.bundle.js",
     "/assets/openapi/js/geocode_suggestions.js",
     "/assets/openapi/js/credit_check_dialogs.js",
 ]

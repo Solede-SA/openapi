@@ -27,6 +27,7 @@ class TestTimestampFile(IntegrationTestCase):
 		).insert(ignore_permissions=True)
 		self.get = patch("openapi.tools.marca_temporale.requests.get", return_value=response(200, content=b"_m7m")).start()
 		self.counters = patch("openapi.tools.marca_temporale.aggiorna_contatori").start()
+		patch("openapi.tools.marca_temporale.get_service", return_value="https://test.invalid/marca").start()
 
 	def test_marks_a_public_copy_with_a_safe_name(self):
 		post = patch("openapi.tools.marca_temporale.requests.post", return_value=response(200, {"success": True, "data": MARKED})).start()

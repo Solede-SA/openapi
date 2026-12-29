@@ -2,7 +2,6 @@
 
 - `sync_documents`: scarica `GET /documents` e fa upsert su `Docuengine Document Price`.
 - `get_final_price`: prezzo finale (cost × markup) per un document_id.
-- `list_active_for_client`: catalogo da esporre al cliente nel dialog "Importa dai registri pubblici".
 - `find_document_id_by_name`: lookup case-insensitive per consumer (es. garemed).
 """
 
@@ -43,6 +42,7 @@ def sync_documents(token: str | None = None) -> dict:
 
 	Documenti non più ritornati dall'API → enabled=0 (soft delete).
 	"""
+	frappe.has_permission("Docuengine Settings", "write", throw=True)
 	docs = client.list_documents(token=token)
 	now_str = now()
 	seen_ids = set()
@@ -132,24 +132,6 @@ def get_final_price(document_id: str) -> float:
 	if not row.enabled:
 		frappe.throw(f"Documento '{document_id}' disabilitato.")
 	return float(row.final_price_eur or 0)
-
-
-@frappe.whitelist()
-def list_active_for_client() -> list[dict]:
-	"""Catalogo per il dialog cliente: solo documenti enabled, prezzo finale (con margine)."""
-	rows = frappe.get_all(
-		"Docuengine Document Price",
-		filters={"enabled": 1},
-		fields=[
-			"name as document_id",
-			"document_name",
-			"category",
-			"final_price_eur",
-			"is_sync_service",
-		],
-		order_by="category asc, document_name asc",
-	)
-	return rows
 
 
 def find_document_id_by_name(name_query: str) -> str | None:

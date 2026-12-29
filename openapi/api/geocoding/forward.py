@@ -128,7 +128,6 @@ def _normalize_response(payload):
     }
 
 
-@frappe.whitelist()
 def geocode_address(query):
     """
     Geocodifica un indirizzo in formato libero ("via X 12, 20100 Milano (MI), Italy").

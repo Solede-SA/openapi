@@ -1,5 +1,8 @@
 import frappe
 import json
+from urllib.parse import quote
+
+from frappe import _
 import openapi.tools.common_data as common_data
 import requests
 
@@ -10,8 +13,20 @@ def get_company_doc():
     return frappe.get_doc("Company", frappe.defaults.get_global_default("company"))
 
 
+PARTY_TYPES = ("Customer", "Supplier")
+# Ogni azienda restituita da una ricerca si paga
+MAX_RESULTS = 50
+
+
+def only_party_editors(party_type: str):
+    """Le ricerche su openapi.it costano e servono a compilare un cliente o un fornitore: passa chi può scriverli."""
+    if party_type not in PARTY_TYPES:
+        frappe.throw(_("Tipo di anagrafica non previsto"), frappe.PermissionError)
+    frappe.has_permission(party_type, "write", throw=True)
+
+
 @frappe.whitelist()
-def search_companies(filters):
+def search_companies(filters: str | dict, party_type: str):
     """
     Ricerca avanzata aziende con IT-search
 
@@ -35,6 +50,7 @@ def search_companies(filters):
     - dryRun: 1 per simulazione (ritorna solo conteggio)
     - skip/limit: paginazione
     """
+    only_party_editors(party_type)
     if isinstance(filters, str):
         filters = json.loads(filters)
 
@@ -51,7 +67,7 @@ def search_companies(filters):
 
     # Parametri predefiniti
     params = {
-        "limit": filters.get("limit", 10),
+        "limit": min(int(filters.get("limit", 10)), MAX_RESULTS),
         "dataEnrichment": filters.get("dataEnrichment", "advanced"),
     }
 
@@ -103,13 +119,12 @@ def search_companies(filters):
 
 
 @frappe.whitelist()
-def quick_search(search_text, search_type="companyName"):
-    """Ricerca rapida per nome o autocompletamento"""
-    filters = {search_type: search_text, "limit": 10, "dataEnrichment": "advanced"}
-    return search_companies(filters)
+def get_company_for_party(party_type: str, vat_or_tax_code: str):
+    """La ricerca per partita IVA dei moduli Cliente e Fornitore del Desk."""
+    only_party_editors(party_type)
+    return get_company_start_data(vat_or_tax_code)
 
 
-@frappe.whitelist()
 def get_company_start_data(vat_or_tax_code):
     """Recupera dati base azienda con Company Start"""
     if not vat_or_tax_code:
@@ -123,7 +138,7 @@ def get_company_start_data(vat_or_tax_code):
     if risultato_cache is not None:
         return risultato_cache
 
-    url = common_data.get_service("Company Start", f"IT-advanced/{vat_or_tax_code}")
+    url = common_data.get_service("Company Start", f"IT-advanced/{quote(vat_or_tax_code, safe='')}")
     company = get_company_doc()
 
     if not company.custom_open_api_token:
@@ -159,76 +174,15 @@ def get_company_start_data(vat_or_tax_code):
 
 
 @frappe.whitelist()
-def get_company_full_data(vat_or_tax_code):
-    """Recupera dati completi azienda"""
-    if not vat_or_tax_code:
-        return {"error": "Inserire partita IVA o codice fiscale"}
-
-    # Pulisci l'input
-    vat_or_tax_code = vat_or_tax_code.strip().replace(" ", "").replace("-", "")
-
-    chiave_cache = f"openapi|company_full|{vat_or_tax_code}"
-    risultato_cache = frappe.cache.get_value(chiave_cache)
-    if risultato_cache is not None:
-        return risultato_cache
-
-    url = common_data.get_service("Company Start", f"IT-full/{vat_or_tax_code}")
-    company = get_company_doc()
-
-    if not company.custom_open_api_token:
-        return {"error": "Token OpenAPI non configurato"}
-
-    headers = {
-        "Authorization": company.custom_open_api_token,
-        "Content-Type": "application/json",
-    }
-
-    try:
-        response = requests.get(url, headers=headers, timeout=DEFAULT_TIMEOUT_SEC)
-
-        if response.status_code == 200:
-            response_data = response.json()
-            # IT-full restituisce i dati dentro un oggetto "data"
-            if (
-                isinstance(response_data, dict)
-                and "data" in response_data
-                and response_data.get("success")
-            ):
-                data = response_data["data"]
-                # Normalizza i campi per compatibilità con IT-search/start
-                if "companyDetails" in data:
-                    data["companyName"] = data["companyDetails"].get("companyName", "")
-                    data["vatCode"] = data["companyDetails"].get("vatCode", "")
-                    data["taxCode"] = data["companyDetails"].get("taxCode", "")
-                if "companyStatus" in data and data["companyStatus"].get(
-                    "activityStatus"
-                ):
-                    data["activityStatus"] = data["companyStatus"][
-                        "activityStatus"
-                    ].get("code", "")
-            else:
-                data = response_data
-
-            frappe.cache.set_value(chiave_cache, data, expires_in_sec=3600)
-            return data
-        return {
-            "error": f"Errore API: {response.status_code}",
-            "details": response.json(),
-        }
-    except Exception as e:
-        frappe.log_error(title="OpenAPI IT-full", message=frappe.get_traceback())
-        return {"error": str(e)}
-
-
-@frappe.whitelist()
-def verify_existing_party(party_type, party_name):
+def verify_existing_party(party_type: str, party_name: str):
     """Verifica e confronta dati di un cliente/fornitore esistente con OpenAPI
 
     Args:
         party_type: 'Customer' o 'Supplier'
         party_name: Nome del documento
     """
-    party = frappe.get_doc(party_type, party_name)
+    only_party_editors(party_type)
+    party = frappe.get_doc(party_type, party_name, check_permission="write")
 
     if not party.tax_id:
         return {"error": f"Il {party_type.lower()} non ha partita IVA/codice fiscale"}
@@ -394,107 +348,7 @@ def verify_existing_party(party_type, party_name):
 
 
 @frappe.whitelist()
-def create_party_from_openapi(party_type, vat_or_tax_code, use_full_data=False):
-    """Prepara i dati per creare un nuovo cliente/fornitore da OpenAPI
-
-    Args:
-        party_type: 'Customer' o 'Supplier'
-        vat_or_tax_code: P.IVA o Codice Fiscale
-        use_full_data: Se True usa IT-full invece di IT-start
-    """
-    if use_full_data:
-        data = get_company_full_data(vat_or_tax_code)
-    else:
-        data = get_company_start_data(vat_or_tax_code)
-
-    if "error" in data:
-        return data
-
-    # Gestisci i diversi formati di risposta (IT-search vs IT-start/full)
-    vat_code = data.get("vatCode", data.get("vatNumber", data.get("taxCode", "")))
-
-    # Costruisci dati base in base al party_type
-    if party_type == "Customer":
-        party_data = {
-            "doctype": "Customer",
-            "customer_name": data.get("companyName", data.get("name", "")),
-            "tax_id": vat_code,
-            "fiscal_code": vat_code,
-            "customer_type": "Company",
-            "disabled": 1
-            if data.get("activityStatus") == "CESSATA" or data.get("status") == "CESSATA"
-            else 0,
-        }
-    else:  # Supplier
-        party_data = {
-            "doctype": "Supplier",
-            "supplier_name": data.get("companyName", data.get("name", "")),
-            "tax_id": vat_code,
-            "fiscal_code": vat_code,
-            "supplier_type": "Company",
-            "disabled": 1
-            if data.get("activityStatus") == "CESSATA" or data.get("status") == "CESSATA"
-            else 0,
-        }
-
-    # Aggiungi codice SDI se presente
-    if data.get("sdiCode"):
-        party_data["custom_codice_univoco"] = data["sdiCode"]
-
-    # Aggiungi PEC se presente
-    if data.get("pec"):
-        party_data["pec"] = data["pec"]
-
-    # Prepara dati indirizzo se disponibili
-    address_data = None
-    if data.get("address"):
-        # Verifica se è formato IT-search (con registeredOffice) o IT-start/full
-        if isinstance(data["address"], dict) and data["address"].get(
-            "registeredOffice"
-        ):
-            addr = data["address"]["registeredOffice"]
-            address_data = {
-                "address_line1": addr.get("streetName", addr.get("street", "")),
-                "city": addr.get("town", ""),
-                "state": addr.get("province", ""),
-                "pincode": addr.get("zipCode", ""),
-                "country": "Italy",
-                "address_type": "Billing",
-                "is_primary_address": 1,
-                "is_shipping_address": 0,
-            }
-        else:
-            # Formato IT-start/full
-            address_data = {
-                "address_line1": data["address"].get("street", ""),
-                "city": data["address"].get("town", ""),
-                "state": data["address"].get("province", ""),
-                "pincode": data["address"].get("zip", ""),
-                "country": "Italy",
-                "address_type": "Billing",
-                "is_primary_address": 1,
-                "is_shipping_address": 0,
-            }
-
-    return {
-        "party_data": party_data,
-        "address_data": address_data,
-        "source_data": data,
-    }
-
-
-@frappe.whitelist()
-def create_customer_from_openapi(vat_or_tax_code, use_full_data=False):
-    """Wrapper per retrocompatibilità - usa create_party_from_openapi"""
-    result = create_party_from_openapi("Customer", vat_or_tax_code, use_full_data)
-    # Rinomina party_data in customer_data per retrocompatibilità
-    if "party_data" in result:
-        result["customer_data"] = result.pop("party_data")
-    return result
-
-
-@frappe.whitelist()
-def update_party_from_openapi(party_type, party_name, fields_to_update):
+def update_party_from_openapi(party_type: str, party_name: str, fields_to_update: str | list):
     """Aggiorna campi selezionati di un cliente/fornitore esistente
 
     Args:
@@ -502,10 +356,11 @@ def update_party_from_openapi(party_type, party_name, fields_to_update):
         party_name: Nome del documento
         fields_to_update: Lista di campi da aggiornare
     """
+    only_party_editors(party_type)
     if isinstance(fields_to_update, str):
         fields_to_update = json.loads(fields_to_update)
 
-    party = frappe.get_doc(party_type, party_name)
+    party = frappe.get_doc(party_type, party_name, check_permission="write")
     address_updated = False
 
     for field in fields_to_update:
@@ -559,19 +414,7 @@ def update_party_from_openapi(party_type, party_name, fields_to_update):
 
 
 @frappe.whitelist()
-def verify_existing_customer(customer_name):
-    """Wrapper per retrocompatibilità - usa verify_existing_party"""
-    return verify_existing_party("Customer", customer_name)
-
-
-@frappe.whitelist()
-def update_customer_from_openapi(customer_name, fields_to_update):
-    """Wrapper per retrocompatibilità - usa update_party_from_openapi"""
-    return update_party_from_openapi("Customer", customer_name, fields_to_update)
-
-
-@frappe.whitelist()
-def get_customer_bilancio(customer_name):
+def get_customer_bilancio(customer_name: str):
     """
     Recupera dati bilancio di un cliente tramite IT-advanced (sincrono).
 
@@ -581,7 +424,7 @@ def get_customer_bilancio(customer_name):
     Returns:
         dict con dati bilancio
     """
-    customer = frappe.get_doc("Customer", customer_name)
+    customer = frappe.get_doc("Customer", customer_name, check_permission="write")
 
     if customer.customer_type != "Company":
         return {"error": "I dati bilancio sono disponibili solo per clienti di tipo Azienda"}
@@ -636,7 +479,9 @@ def extract_bilancio_data(data):
 
 
 @frappe.whitelist()
-def save_bilancio_to_customer(customer_name, bilancio_data, full_data=None):
+def save_bilancio_to_customer(
+    customer_name: str, bilancio_data: str | dict, full_data: str | dict | None = None
+):
     """
     Salva i dati del bilancio nei custom fields del cliente.
 
@@ -650,7 +495,7 @@ def save_bilancio_to_customer(customer_name, bilancio_data, full_data=None):
     if isinstance(full_data, str):
         full_data = json.loads(full_data)
 
-    customer = frappe.get_doc("Customer", customer_name)
+    customer = frappe.get_doc("Customer", customer_name, check_permission="write")
 
     # Salva dati bilancio specifici
     if bilancio_data.get("fatturato") is not None:

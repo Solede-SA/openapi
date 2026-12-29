@@ -89,6 +89,6 @@ class TestFullCreditScore(IntegrationTestCase):
 
 	def test_negativities_saved_on_the_customer(self):
 		if not frappe.db.exists("Customer", CUSTOMER_NAME):
-			frappe.get_doc({"doctype": "Customer", "customer_name": CUSTOMER_NAME, "customer_type": "Company", "tax_id": VAT}).insert(ignore_permissions=True)
+			frappe.get_doc({"doctype": "Customer", "customer_name": CUSTOMER_NAME, "customer_type": "Company", "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}), "tax_id": VAT}).insert(ignore_permissions=True, set_name=CUSTOMER_NAME)
 		credit_scoring.save_credit_score_to_customer(CUSTOMER_NAME, full_credit_score.summarize(dataset(has_protests=True, has_foreclosures=True)))
 		self.assertEqual(frappe.db.get_value("Customer", CUSTOMER_NAME, "custom_credit_negativities"), "protesti, pignoramenti")

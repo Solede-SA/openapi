@@ -1,14 +1,6 @@
 import frappe
-import requests
 
 from openapi.api.sdi.callback import alert_auth_header
-
-
-def get_service(name, endpoint="business_registry_configurations"):
-    url = frappe.get_value("OpenApi Services", name, "url")
-    urlOk = url + "/" + endpoint
-
-    return urlOk
 
 
 def prepare_data(data):
@@ -20,16 +12,15 @@ def prepare_data(data):
 
 
 @frappe.whitelist()
-def create_business_register(data):
+def create_business_register(data: str | dict):
     """
     Wrapper per retrocompatibilità - usa il provider SDI configurato
     Configura il business register per il provider
     """
+    data = prepare_data(data)
+    company = frappe.get_doc("Company", data["name"], check_permission="write")
     try:
         import italian_invoice.utilities.fatture as fatture
-
-        data = prepare_data(data)
-        company = frappe.get_doc("Company", data["name"], check_permission="write")
 
         # Ottieni provider e configura business register
         provider = fatture.get_sdi_provider(company.name)
@@ -41,7 +32,7 @@ def create_business_register(data):
 
 
 @frappe.whitelist()
-def update_business_register(data):
+def update_business_register(data: str | dict):
     """
     Aggiorna configurazione business register esistente (PATCH)
     """
@@ -57,16 +48,15 @@ def update_business_register(data):
 
 
 @frappe.whitelist()
-def send_configuration(data):
+def send_configuration(data: str | dict):
     """
     Wrapper per retrocompatibilità - usa il provider SDI configurato
     Configura i webhook per il provider
     """
+    data = prepare_data(data)
+    company = frappe.get_doc("Company", data["name"], check_permission="write")
     try:
         import italian_invoice.utilities.fatture as fatture
-
-        data = prepare_data(data)
-        company = frappe.get_doc("Company", data["name"], check_permission="write")
 
         # Ottieni provider e configura webhook
         provider = fatture.get_sdi_provider(company.name)
@@ -78,84 +68,3 @@ def send_configuration(data):
         frappe.log_error(str(e), "SDI Configuration Error")
         frappe.throw(f"Errore configurazione: {str(e)}")
 
-
-@frappe.whitelist()
-def check_business_register(data):
-    try:
-        frappe.log_error(
-            f"Inizializzazione check_business_register con dati: {data}",
-            "SDI Check Business Log",
-        )
-
-        data = prepare_data(data)
-        frappe.log_error(f"Dati preparati: {data}", "SDI Check Business Log")
-
-        company = frappe.get_doc("Company", data["name"], check_permission="write")
-        frappe.log_error(
-            f"Company recuperata: {company.name}", "SDI Check Business Log"
-        )
-
-        url = get_service("SDI")
-        frappe.log_error(f"URL servizio: {url}", "SDI Check Business Log")
-
-        headers = {
-            "Authorization": company.custom_open_api_token,
-            "Content-Type": "application/json",
-        }
-
-        frappe.log_error(f"Invio richiesta GET a {url}", "SDI Check Business Log")
-
-        response = requests.get(url, headers=headers, params=data)
-
-        frappe.log_error(
-            f"Risposta ricevuta con status code: {response.status_code}",
-            "SDI Check Business Log",
-        )
-        frappe.log_error(
-            f"Contenuto risposta: {response.content}", "SDI Check Business Log"
-        )
-
-        # Verifica se la richiesta è andata a buon fine
-        if response.status_code == 200:
-            try:
-                json_response = response.json()
-                frappe.log_error(
-                    f"Risposta JSON: {json_response}", "SDI Check Business Log"
-                )
-                return f"Prova: {json_response['data']}"
-            except ValueError as e:
-                error_msg = f"Errore nel parsing JSON della risposta: {str(e)}"
-                frappe.log_error(
-                    f"{error_msg}\nContenuto risposta: {response.content}",
-                    "SDI Check Business Error",
-                )
-                return f"Errore: {error_msg}"
-            except KeyError as e:
-                error_msg = f"Chiave 'data' non trovata nella risposta JSON: {str(e)}"
-                frappe.log_error(
-                    f"{error_msg}\nContenuto risposta JSON: {response.json()}",
-                    "SDI Check Business Error",
-                )
-                return f"Errore: {error_msg}"
-        else:
-            try:
-                if response.content:
-                    json_response = response.json()
-                    message = json_response.get(
-                        "message", f"Status code: {response.status_code}"
-                    )
-                else:
-                    message = f"Status code: {response.status_code}"
-            except ValueError:  # JSONDecodeError è una sottoclasse di ValueError
-                message = f"Risposta non in formato JSON: {response.content}"
-
-            error_msg = f"Errore nella richiesta: {message}"
-            frappe.log_error(
-                f"{error_msg}\nStatus Code: {response.status_code}\nContenuto risposta: {response.content}",
-                "SDI Check Business Error",
-            )
-            return error_msg
-    except Exception as e:
-        error_details = f"Errore imprevisto in check_business_register: {str(e)}\n{frappe.get_traceback()}"
-        frappe.log_error(error_details, "SDI Check Business Critical Error")
-        return f"Errore durante la verifica del business register: {str(e)}"
