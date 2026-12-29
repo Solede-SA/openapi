@@ -32,6 +32,7 @@ class OpenApiMarcaTemporaleSettings(Document):
     @frappe.whitelist()
     def check_lotto(self):
         """Controlla le marche disponibili/usate nel lotto attivo."""
+        self.check_permission("write")
         if not self.lotto_username:
             frappe.throw("Credenziali lotto non configurate. Acquista un lotto prima.")
 
@@ -68,6 +69,11 @@ class OpenApiMarcaTemporaleSettings(Document):
     @frappe.whitelist()
     def acquista_lotto(self):
         """Acquista un nuovo lotto di marche temporali."""
+        self.check_permission("write")
+        return self._acquista_lotto()
+
+    def _acquista_lotto(self):
+        """L'acquisto senza controllo: l'acquisto automatico parte anche mentre firma un utente del portale."""
         headers = _get_auth_headers()
         provider = self.provider or "infocert"
         qty = self.qty_acquisto or "100"
@@ -103,6 +109,7 @@ class OpenApiMarcaTemporaleSettings(Document):
     @frappe.whitelist()
     def get_lotti(self):
         """Restituisce la lista di tutti i lotti acquistati."""
+        self.check_permission("read")
         headers = _get_auth_headers()
 
         response = requests.get(f"{BASE_URL}/marche", headers=headers)

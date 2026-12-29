@@ -51,7 +51,7 @@ class TestTimestampFile(IntegrationTestCase):
 			"openapi.tools.marca_temporale.requests.post",
 			side_effect=[response(422, {"error": marca_temporale.LOT_EXHAUSTED}), response(200, {"success": True, "data": MARKED})],
 		).start()
-		with patch("openapi.openapi.doctype.openapi_marca_temporale_settings.openapi_marca_temporale_settings.OpenApiMarcaTemporaleSettings.acquista_lotto") as buy:
+		with patch("openapi.openapi.doctype.openapi_marca_temporale_settings.openapi_marca_temporale_settings.OpenApiMarcaTemporaleSettings._acquista_lotto") as buy:
 			marca_temporale.timestamp_file(self.file, "_test_marca.m7m", ("Company", self.file.attached_to_name))
 		buy.assert_called_once()
 		self.assertEqual(post.call_count, 2)

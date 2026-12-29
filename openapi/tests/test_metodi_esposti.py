@@ -6,7 +6,7 @@ from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from solede_common.whitelist_guards import FRAPPE_GUARDS, unguarded, untyped_arguments
+from solede_common.whitelist_guards import FRAPPE_GUARDS, unguarded, unguarded_doc_methods, untyped_arguments
 
 import openapi
 
@@ -17,6 +17,9 @@ GUARDS = FRAPPE_GUARDS | {"only_party_editors"}
 class TestMetodiEsposti(IntegrationTestCase):
 	def test_ogni_metodo_esposto_ha_un_controllo(self):
 		self.assertEqual(unguarded(openapi, GUARDS), set())
+
+	def test_ogni_metodo_di_documento_chiede_il_suo_permesso(self):
+		self.assertEqual(unguarded_doc_methods(openapi, GUARDS), set())
 
 	def test_ogni_argomento_ha_il_tipo(self):
 		self.assertEqual(untyped_arguments(openapi), [])

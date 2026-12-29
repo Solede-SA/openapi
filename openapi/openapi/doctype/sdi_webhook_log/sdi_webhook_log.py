@@ -11,6 +11,7 @@ class SDIWebhookLog(Document):
 	@frappe.whitelist()
 	def retry(self):
 		"""Riesegue il webhook usando il payload salvato"""
+		frappe.only_for("System Manager")
 		import italian_invoice.utilities.fatture as fatture
 
 		data = json.loads(self.payload)

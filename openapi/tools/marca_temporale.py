@@ -56,7 +56,7 @@ def _mark(settings, file_url):
 	"""Chiamata /marca con le credenziali del lotto; lotto terminato e acquisto automatico = compra e riprova."""
 	response = _post_mark(settings, file_url)
 	if response.status_code == 422 and settings.auto_acquisto and response.json().get("error") == LOT_EXHAUSTED:
-		settings.acquista_lotto()
+		settings._acquista_lotto()
 		settings.reload()
 		response = _post_mark(settings, file_url)
 	if response.status_code != 200:
