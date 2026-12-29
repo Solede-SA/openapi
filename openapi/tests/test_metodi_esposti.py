@@ -6,7 +6,7 @@ from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from solede_common.whitelist_guards import FRAPPE_GUARDS, app_modules, unguarded, untyped_arguments
+from solede_common.whitelist_guards import FRAPPE_GUARDS, unguarded, untyped_arguments
 
 import openapi
 
@@ -19,7 +19,7 @@ class TestMetodiEsposti(IntegrationTestCase):
 		self.assertEqual(unguarded(openapi, GUARDS), set())
 
 	def test_ogni_argomento_ha_il_tipo(self):
-		self.assertEqual(untyped_arguments(app_modules(openapi)), [])
+		self.assertEqual(untyped_arguments(openapi), [])
 
 	def test_il_desk_chiama_solo_metodi_esposti(self):
 		"""Un metodo tolto o rinominato che un pulsante del Desk chiama ancora si scopre qui, non dal cliente."""
