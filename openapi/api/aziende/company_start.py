@@ -3,6 +3,7 @@ import json
 from urllib.parse import quote
 
 from frappe import _
+from italian_invoice.providers.openapi_provider import company_token
 import openapi.tools.common_data as common_data
 import requests
 
@@ -61,7 +62,7 @@ def search_companies(filters: str | dict, party_type: str):
         return {"error": "Token OpenAPI non configurato"}
 
     headers = {
-        "Authorization": company.custom_open_api_token,
+        "Authorization": company_token(company),
         "Content-Type": "application/json",
     }
 
@@ -145,7 +146,7 @@ def get_company_start_data(vat_or_tax_code):
         return {"error": "Token OpenAPI non configurato"}
 
     headers = {
-        "Authorization": company.custom_open_api_token,
+        "Authorization": company_token(company),
         "Content-Type": "application/json",
     }
 

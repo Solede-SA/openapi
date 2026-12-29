@@ -4,6 +4,7 @@
 import frappe
 import json
 import requests
+from italian_invoice.providers.openapi_provider import company_token
 import openapi.tools.common_data as common_data
 
 # Secondi di attesa per chiamata: il job programmato non deve restare appeso
@@ -42,7 +43,7 @@ def request_negativita_check(fiscal_code, customer_name=None):
         return {"error": "Token OpenAPI non configurato"}
 
     headers = {
-        "Authorization": company.custom_open_api_token,
+        "Authorization": company_token(company),
         "Content-Type": "application/json",
     }
 
@@ -110,7 +111,7 @@ def check_request_status(request_id, customer_name=None):
         return {"error": "Token OpenAPI non configurato"}
 
     headers = {
-        "Authorization": company.custom_open_api_token,
+        "Authorization": company_token(company),
         "Content-Type": "application/json",
     }
 
@@ -176,7 +177,7 @@ def get_negativita_details(request_id):
         return {"error": "Token OpenAPI non configurato"}
 
     headers = {
-        "Authorization": company.custom_open_api_token,
+        "Authorization": company_token(company),
         "Content-Type": "application/json",
     }
 

@@ -8,6 +8,7 @@ import frappe
 import requests
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_months, now_datetime
+from solede_common.cifratura import scrivi_password
 
 from openapi.api import oauth
 
@@ -31,15 +32,11 @@ class TestRenew(IntegrationTestCase):
 		self.addCleanup(frappe.db.rollback)
 		self.company = frappe.get_all("Company", pluck="name")[0]
 		frappe.db.set_value(
-			"Company",
-			self.company,
-			{
-				"custom_open_api_token": f"Bearer {TOKEN}",
-				"custom_open_api_email": EMAIL,
-				"custom_open_api_key": " _chiave ",
-				"custom_open_api_token_expiry": None,
-			},
+			"Company", self.company, {"custom_open_api_email": EMAIL, "custom_open_api_token_expiry": None}
 		)
+		# Token e chiave sono campi Password: nel documento gli asterischi, il valore cifrato a parte.
+		scrivi_password("Company", self.company, "custom_open_api_token", f"Bearer {TOKEN}")
+		scrivi_password("Company", self.company, "custom_open_api_key", " _chiave ")
 		self.call = patch("openapi.api.oauth.requests.patch", return_value=renewed()).start()
 
 	def saved_expiry(self):

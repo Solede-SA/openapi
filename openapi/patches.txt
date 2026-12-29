@@ -10,3 +10,4 @@ openapi.patches.v1_0.setup_docuengine_service
 openapi.patches.v1_0.migrate_docuengine_margin_to_multiplier
 openapi.patches.v1_0.setup_esignature_service
 openapi.patches.v1_0.setup_signature_settings_defaults
+openapi.patches.v1_0.company_secrets_to_password

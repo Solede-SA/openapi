@@ -18,7 +18,8 @@ class TestCompanyStart(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		self.addCleanup(patch.stopall)
-		patch.object(company_start, "get_company_doc", return_value=frappe._dict(custom_open_api_token="tok")).start()
+		company = frappe._dict(custom_open_api_token="***", get_password=lambda field: "tok")
+		patch.object(company_start, "get_company_doc", return_value=company).start()
 		patch.object(company_start.common_data, "get_service", return_value="https://test.invalid/IT-advanced").start()
 		# Un codice nuovo per ogni prova: la risposta buona resta in cache un'ora.
 		self.code = "9" + frappe.generate_hash(length=10).translate(str.maketrans("abcdef", "123456"))[:10]

@@ -26,6 +26,7 @@ import time
 
 import frappe
 import requests
+from italian_invoice.providers.openapi_provider import company_token
 
 import openapi.tools.common_data as common_data
 
@@ -62,7 +63,7 @@ def _get_company_token():
     company_name = frappe.defaults.get_global_default("company")
     if not company_name:
         return None
-    return frappe.db.get_value("Company", company_name, "custom_open_api_token")
+    return company_token(frappe.get_cached_doc("Company", company_name))
 
 
 def _normalize_response(payload):

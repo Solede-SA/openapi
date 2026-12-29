@@ -7,6 +7,8 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
+from italian_invoice.providers.openapi_provider import company_token
+
 from openapi.alerts import send_alert
 
 
@@ -20,7 +22,7 @@ def _get_auth_headers():
         frappe.defaults.get_global_default("company"),
     )
     return {
-        "Authorization": company.custom_open_api_token,
+        "Authorization": company_token(company),
         "Content-Type": "application/json",
     }
 

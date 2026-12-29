@@ -16,6 +16,7 @@ col token: la chiamata non passa da `OpenApiService.request`, che mette il token
 import frappe
 import requests
 from frappe.utils import add_months, convert_utc_to_system_timezone, get_datetime, now_datetime
+from italian_invoice.providers.openapi_provider import company_token
 
 from openapi.alerts import send_alert
 from openapi.api._client import DEFAULT_TIMEOUT_SEC, OpenApiService, unwrap
@@ -33,15 +34,17 @@ TOKEN_PATH = "/tokens/{token}"
 def renew(company: str):
 	"""Riporta a un anno la vita del token della Company e ne salva la scadenza, che restituisce."""
 	doc = frappe.get_doc("Company", company)
-	email, key = doc.custom_open_api_email, doc.custom_open_api_key
-	if not email or not key:
+	email = doc.custom_open_api_email
+	if not email or not doc.custom_open_api_key:
 		frappe.throw(
 			f"Rinnovo del token Openapi impossibile per «{company}»: compilare sulla società "
 			"«Email dell'account Openapi» e «Open Api Key»."
 		)
 
+	# Token e chiave sono campi Password: nel documento ci sono gli asterischi, i valori veri si leggono qui.
+	key = doc.get_password("custom_open_api_key")
 	# Il campo contiene il token a volte con e a volte senza il prefisso «Bearer».
-	token = doc.custom_open_api_token.split()[-1]
+	token = company_token(doc).split()[-1]
 	try:
 		response = requests.patch(
 			f"{_api.base_url()}{TOKEN_PATH.format(token=token)}",

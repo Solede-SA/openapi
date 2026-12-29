@@ -20,7 +20,7 @@ class TestNegativitaPersona(IntegrationTestCase):
 		for p in (
 			patch.object(frappe.db, "commit"),
 			patch.object(negativita_persona.common_data, "get_service", side_effect=lambda name, endpoint: f"https://risk.test/{endpoint}"),
-			patch.object(negativita_persona, "get_company_doc", return_value=SimpleNamespace(custom_open_api_token="Bearer test")),
+			patch.object(negativita_persona, "get_company_doc", return_value=SimpleNamespace(custom_open_api_token="***", get_password=lambda field: "Bearer test")),
 		):
 			p.start()
 			self.addCleanup(p.stop)

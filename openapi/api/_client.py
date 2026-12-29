@@ -18,6 +18,7 @@ prima generazione di client, `api/aziende/company_start.py`).
 
 import frappe
 import requests
+from italian_invoice.providers.openapi_provider import company_token
 
 # Tutte le chiamate hanno un tempo massimo: senza, un blocco di openapi.com terrebbe fermo un worker.
 DEFAULT_TIMEOUT_SEC = 30
@@ -140,7 +141,7 @@ def resolve_token(token=None) -> str:
 		return token
 	company = frappe.defaults.get_user_default("Company") or frappe.defaults.get_global_default("company")
 	if company:
-		configured = frappe.db.get_value("Company", company, "custom_open_api_token")
+		configured = company_token(frappe.get_cached_doc("Company", company))
 		if configured:
 			return configured
 	frappe.throw(
