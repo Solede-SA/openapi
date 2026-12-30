@@ -12,3 +12,4 @@ openapi.patches.v1_0.setup_esignature_service
 openapi.patches.v1_0.setup_signature_settings_defaults
 openapi.patches.v1_0.company_secrets_to_password
 openapi.patches.v1_0.via_segreto_richiami_sms
+openapi.patches.v1_0.via_auth_header_degli_avvisi

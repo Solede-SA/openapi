@@ -41,6 +41,17 @@ class TestSdiAlerts(IntegrationTestCase):
 				with self.subTest(alert=alert.__name__), self.assertRaises(frappe.PermissionError):
 					alert()
 
+	def test_un_amministratore_del_sistema_non_consegna_avvisi(self):
+		"""La chiave di un System Manager non basta: gli avvisi li consegna solo l'utente degli avvisi."""
+		with test_user(roles=["System Manager"]) as user, self.set_user(user.name):
+			for alert in ALERTS:
+				with self.subTest(alert=alert.__name__), self.assertRaises(frappe.PermissionError):
+					alert()
+
+	def test_il_vecchio_campo_col_token_non_c_e_piu(self):
+		campi = frappe.get_file_json(frappe.get_app_path("openapi", "fixtures", "custom_field.json"))
+		self.assertFalse([c["name"] for c in campi if "auth_header" in (c["fieldname"], c["insert_after"])])
+
 	def test_l_utente_degli_avvisi_ha_solo_il_suo_ruolo_e_non_apre_il_desk(self):
 		callback.new_alert_auth_header(COMPANY)
 		user = frappe.get_doc("User", ALERT_USER)

@@ -16,11 +16,6 @@ from solede_common.permissions import as_administrator
 # (`check_sender`).
 ALERT_ROLE = "Avvisi SDI"
 ALERT_MAILBOX = "avvisi_sdi"
-# Fase di passaggio: finché openapi.it non ha ricevuto la configurazione nuova manda ancora il token del vecchio
-# utente, un System Manager. Si toglie col rilascio successivo, quando gli avvisi arrivano dall'utente nuovo:
-# insieme va cancellato il campo «Auth Header» della Company (ora nascosto, nessuno lo legge più), che conserva
-# quel vecchio token.
-ALLOWED_ROLES = (ALERT_ROLE, "System Manager")
 
 
 def new_alert_auth_header(company: str) -> str:
@@ -32,8 +27,8 @@ def new_alert_auth_header(company: str) -> str:
 def check_sender(sender: str, company: str | None):
     """Rifiuta l'avviso se chi lo consegna non è l'utente degli avvisi dell'azienda a cui l'avviso si riferisce:
     col token di un'azienda non si consegna nulla per le altre dello stesso sito. `sender` va letto PRIMA di
-    `as_administrator`. Passa anche un System Manager (il vecchio utente della fase di passaggio, e chi riesegue
-    un avviso dal registro). Un'azienda rinominata va riconfigurata: l'utente si ricava dal suo nome."""
+    `as_administrator`. Passa anche un System Manager: è chi riesegue un avviso dal registro (`SDIWebhookLog.retry`),
+    i metodi esposti non lo fanno entrare. Un'azienda rinominata va riconfigurata: l'utente si ricava dal suo nome."""
     theirs = company and sender == guest_api.alert_user(ALERT_MAILBOX, company)
     if not theirs and "System Manager" not in frappe.get_roles(sender):
         raise frappe.PermissionError(f"Avviso non consegnabile da {sender} per l'azienda «{company}»")
@@ -44,7 +39,7 @@ def _processing(event: str, data):
     """Il blocco elabora l'avviso come Administrator e riceve il controllo di chi lo consegna, da chiamare con
     l'azienda dell'avviso (`check_sender`: chi consegna si legge qui, prima di diventare Administrator).
     Un errore finisce per intero nel registro degli avvisi; a chi consegna torna sempre lo stesso testo, così col
-    token di un'azienda non si distingue «non esiste» da «è di un'altra azienda». Un System Manager vede l'errore
+    token di un'azienda non si distingue «non esiste» da «è di un'altra azienda». Administrator vede l'errore
     vero."""
     sender = frappe.session.user
     try:
@@ -52,7 +47,7 @@ def _processing(event: str, data):
             yield partial(check_sender, sender)
     except Exception as e:
         log_sdi_webhook(event, data, error=str(e))
-        if "System Manager" in frappe.get_roles(sender):
+        if sender == "Administrator":
             raise
         raise frappe.ValidationError("Avviso non elaborato") from None
     log_sdi_webhook(event, data, result="OK")
@@ -204,13 +199,13 @@ def supplier_invoice():
     gira poi come Administrator, perché legge Company, Purchase Invoice e Supplier, su cui l'utente degli avvisi
     non ha permessi, e una fattura inventata finirebbe in contabilità.
     """
-    frappe.only_for(ALLOWED_ROLES)
+    frappe.only_for(ALERT_ROLE)
     return _deliver("supplier_invoice")
 
 
 @frappe.whitelist()
 def cutomer_invoice():
-    frappe.only_for(ALLOWED_ROLES)
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     with _processing("customer-invoice", data) as check:
         data_ok = get_data_ok(frappe.request.data)
@@ -222,7 +217,7 @@ def cutomer_invoice():
 
 @frappe.whitelist()
 def invoice_status_quarantena():
-    frappe.only_for(ALLOWED_ROLES)
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("invoice-status-quarantena", data, result="Received")
     return "OK from invoice_status_quarantena"
@@ -230,7 +225,7 @@ def invoice_status_quarantena():
 
 @frappe.whitelist()
 def invoice_status_invoice_error():
-    frappe.only_for(ALLOWED_ROLES)
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("invoice-status-invoice-error", data, result="Received")
     return "OK from invoice_status_invoice_error"
@@ -241,13 +236,13 @@ def customer_notification():
     """
     Wrapper per retrocompatibilità - delega al provider SDI
     """
-    frappe.only_for(ALLOWED_ROLES)
+    frappe.only_for(ALERT_ROLE)
     return _deliver("customer_notification")
 
 
 @frappe.whitelist()
 def legal_storage_missing_vat():
-    frappe.only_for(ALLOWED_ROLES)
+    frappe.only_for(ALERT_ROLE)
     data = json.loads(frappe.request.data)
     log_sdi_webhook("legal-storage-missing-vat", data, result="Received")
     return "OK from legal_storage_missing_vat"
@@ -258,5 +253,5 @@ def legal_storage_receipt():
     """
     Wrapper per retrocompatibilità - delega al provider SDI
     """
-    frappe.only_for(ALLOWED_ROLES)
+    frappe.only_for(ALERT_ROLE)
     return _deliver("legal_storage_receipt")
