@@ -14,7 +14,7 @@ docuengine dalla logica di salvataggio specifica del consumer.
 import json
 
 import frappe
-from frappe.utils import getdate, now, time_diff_in_hours
+from frappe.utils import now, time_diff_in_hours
 
 from openapi.api.docuengine import client
 
@@ -98,7 +98,7 @@ def _process_one(pending_name: str) -> str:
 	# Poll Docuengine
 	try:
 		data = client.get_request(pending.request_id)
-	except Exception as e:
+	except Exception:
 		# Errore di network: non cambio state, ritento al prossimo cron
 		pending.last_poll_at = now()
 		pending.flags.ignore_permissions = True

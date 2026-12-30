@@ -2,11 +2,6 @@ import json
 import unittest
 from pathlib import Path
 
-APP_DIR = Path(__file__).resolve().parents[1]
-CUSTOM_DIR = APP_DIR / "openapi" / "custom"
-FIXTURES_CUSTOM_FIELD = APP_DIR / "fixtures" / "custom_field.json"
-ALLOWED_MODULES = {None, "Openapi"}
-
 # I campi del flusso SDI appartengono a italian_invoice (DocType Transazione SDI /
 # Stato Fattura Elettronica, provider, fixture degli stati vivono lì): openapi non
 # deve MAI rispedirli. Denylist esplicita perché un export-fixtures lanciato da un
@@ -14,6 +9,11 @@ ALLOWED_MODULES = {None, "Openapi"}
 # reintrodurrebbe passando il filtro per modulo. La lista vive nell'app
 # proprietaria (openapi dichiara già required_apps = ["italian_invoice"]).
 from italian_invoice.tests.test_custom_export_hygiene import SDI_FIELDS as SDI_FIELDS_DENYLIST
+
+APP_DIR = Path(__file__).resolve().parents[1]
+CUSTOM_DIR = APP_DIR / "openapi" / "custom"
+FIXTURES_CUSTOM_FIELD = APP_DIR / "fixtures" / "custom_field.json"
+ALLOWED_MODULES = {None, "Openapi"}
 
 
 class TestCustomExportHygiene(unittest.TestCase):
