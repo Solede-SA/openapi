@@ -10,7 +10,6 @@
   "sandbox_token",
   "column_break_main",
   "sender_alias",
-  "callback_secret",
   "senders_section",
   "sender_company_website",
   "sender_industry",
@@ -52,12 +51,6 @@
    "description": "Alias alfanumerico mostrato al destinatario: da 3 a 11 caratteri, mai solo cifre. Deve essere gia' registrato e approvato sulla console OpenAPI. In Italia va anche registrato nel registro AGCOM degli alias, cosa che richiede partita IVA e PEC italiane: per questo l'alias e' uno solo, della piattaforma, e il nome dello studio va nel testo del messaggio."
   },
   {
-   "fieldname": "callback_secret",
-   "fieldtype": "Password",
-   "label": "Segreto dei richiami",
-   "description": "Valore inviato da OpenAPI nell'intestazione di ogni richiamo di consegna, e verificato dal nostro endpoint. Serve a distinguere un richiamo autentico da una richiesta qualsiasi arrivata sullo stesso indirizzo."
-  },
-  {
    "fieldname": "senders_section",
    "fieldtype": "Section Break",
    "label": "Stato dei mittenti"
@@ -95,7 +88,7 @@
    "description": "Finche' un mittente non e' APPROVED per un paese, ogni invio verso quel paese viene rifiutato. In produzione la revisione e' manuale; nell'ambiente di prova l'approvazione e' immediata. Usa il pulsante «Aggiorna stato mittenti» per rileggere dal fornitore."
   }
  ],
- "modified": "2026-09-30 22:00:00.000000",
+ "modified": "2026-12-30 11:10:00.000000",
  "modified_by": "Administrator",
  "module": "Openapi",
  "name": "OpenApi SMS Settings",

@@ -1,6 +1,6 @@
 import frappe
 
-from openapi.api.sdi.callback import alert_auth_header
+from openapi.api.sdi.callback import new_alert_auth_header
 
 
 def prepare_data(data):
@@ -61,7 +61,7 @@ def send_configuration(data: str | dict):
         # Ottieni provider e configura webhook
         provider = fatture.get_sdi_provider(company.name)
         # La risposta di openapi.it non torna al browser: può ripetere i richiami, token degli avvisi compreso.
-        provider.configure_webhooks(company, alert_auth_header())
+        provider.configure_webhooks(company, new_alert_auth_header(company.name))
         return True
 
     except Exception as e:

@@ -46,12 +46,9 @@ STATE_UNDELIVERABLE = "UNDELIVERABLE"
 STATE_EXPIRED = "EXPIRED"
 STATE_REJECTED = "REJECTED"
 
-# Stati terminali: oltre questi il messaggio non cambia più, e il richiamo non tornerà.
-FINAL_STATES = {STATE_DELIVERED, STATE_UNDELIVERABLE, STATE_EXPIRED, STATE_REJECTED}
+# Stati di passaggio: il messaggio può ancora cambiare, lo stato va riletto. Gli altri sono definitivi.
+OPEN_STATES = {STATE_NEW, STATE_PENDING}
 FAILED_STATES = {STATE_UNDELIVERABLE, STATE_EXPIRED, STATE_REJECTED}
-
-# Tentativi di riconsegna del richiamo se il nostro endpoint non risponde 200 (massimo ammesso: 5).
-CALLBACK_RETRY = 3
 
 # Stati della registrazione di un mittente. Solo APPROVED permette di spedire.
 SENDER_APPROVED = "APPROVED"
@@ -67,8 +64,6 @@ def send_message(
 	recipient: str,
 	message: str,
 	*,
-	callback_url: str | None = None,
-	callback_headers: dict | None = None,
 	dry_run: bool = False,
 	fail_on_multiple: bool = False,
 	token: str | None = None,
@@ -81,9 +76,6 @@ def send_message(
 		message: testo. La segmentazione la calcola il servizio: 160 caratteri per segmento in
 			GSM-7, 70 in UCS-2 (basta un'emoji o una virgoletta tipografica per passare a UCS-2 e
 			dimezzare lo spazio).
-		callback_url: indirizzo a cui notificare i cambi di stato. Senza, lo stato si può solo
-			interrogare con `get_message`.
-		callback_headers: intestazioni del richiamo — è qui che passa il segreto condiviso.
 		dry_run: valida e calcola costo e segmenti **senza inviare**. Usato dai test.
 		fail_on_multiple: rifiuta l'invio se il testo eccede un singolo segmento.
 
@@ -91,7 +83,10 @@ def send_message(
 		Il documento del messaggio: `id`, `state`, `messageCount` (segmenti, cioè quanti SMS si
 		pagano), `charactersCount`, `encoding`, `price`, `totalPrice`, marche temporali.
 		Attenzione: sui messaggi mondiali `price` e `totalPrice` arrivano a 0 e vengono valorizzati
-		dal servizio più tardi — il costo si legge dal richiamo, non dalla risposta all'invio.
+		dal servizio più tardi — il costo si legge con `get_message`, non dalla risposta all'invio.
+
+	Lo stato di consegna si legge con `get_message`. Il servizio saprebbe anche richiamarci a ogni cambio di
+	stato, ma per farsi riconoscere dovrebbe ricevere a ogni invio una chiave nostra da tenere leggibile.
 	"""
 	if not sender:
 		frappe.throw("Mittente SMS mancante: serve un alias registrato e approvato.")
@@ -106,20 +101,11 @@ def send_message(
 		"message": message,
 		"options": {"dryRun": bool(dry_run), "failOnMultipleMessages": bool(fail_on_multiple)},
 	}
-	if callback_url:
-		callback = {"method": "JSON", "url": callback_url, "retry": CALLBACK_RETRY}
-		if callback_headers:
-			callback["headers"] = callback_headers
-		payload["callback"] = callback
-
 	return _api.request("POST", "/WW-messages", token=token, json=payload)
 
 
 def get_message(message_id: str, token: str | None = None) -> dict:
-	"""GET /messages/{id} — stato autorevole di un messaggio.
-
-	È la fonte di verità sullo stato: il richiamo dice *che* qualcosa è cambiato, questo dice *cosa*.
-	"""
+	"""GET /messages/{id} — il documento del messaggio com'è adesso: stato, segmenti, marche temporali."""
 	if not message_id:
 		frappe.throw("Identificativo del messaggio mancante.")
 	return _api.request("GET", f"/messages/{message_id}", token=token)
